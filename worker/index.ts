@@ -104,13 +104,16 @@ async function releaseDownloads(db: D1Database) {
   const asset = current?.packages.find(pkg => pkg.platform === "Windows")?.file;
   if (!current || !asset) return;
   const cached = await db.prepare(`
-    SELECT downloads FROM release_cache WHERE asset = ? AND updated_at > unixepoch() - 3600
-  `).bind(asset).first<number>("downloads");
-  if (cached !== null) return cached;
+    SELECT downloads, updated_at > unixepoch() - 3600 AS fresh FROM release_cache WHERE asset = ?
+  `).bind(asset).first<{ downloads: number; fresh: number }>();
+  if (cached?.fresh) return cached.downloads;
   const response = await fetch(`https://api.github.com/repos/lelexia0131/FiveRealms/releases/tags/v${current.version}`, {
     headers: { Accept: "application/vnd.github+json", "User-Agent": "Lelexia-Blog" },
     signal: AbortSignal.timeout(3000),
-  });
+  }).catch(() => null);
+  if (!response || response.status >= 500 || response.status === 403 || response.status === 429) {
+    return cached?.downloads;
+  }
   if (!response.ok) return;
   const release = await response.json<{
     draft: boolean;
