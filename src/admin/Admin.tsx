@@ -50,7 +50,7 @@ function Overview({ data }: { data: Dashboard }) {
           return <tr key={item.slug}>
             <th scope="row"><div className="stat-work">
               <img src={project.icon} alt="" width="38" height="38" />
-              <div>{item.name}<small>{project.release ? "v" + project.release.version : "仅展示"}</small></div>
+              <div>{item.name}<small>{project.release ? "v" + project.release.version : project.kind === "website" ? "网站" : "仅展示"}</small></div>
             </div></th>
             <td>{item.views.toLocaleString()}</td>
             <td>{project.release ? item.downloads?.toLocaleString() ?? "未同步" : "—"}</td>

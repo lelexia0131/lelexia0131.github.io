@@ -25,13 +25,13 @@ function ProjectForm({ project, update }: { project: Project; update: (next: Pro
     <div className="editor-columns">
       <Field label="中文名" value={project.name} limit={18} onChange={name => update({ ...project, name })} />
       <Field label="英文名" value={project.englishName} limit={32} onChange={englishName => update({ ...project, englishName })} />
-      <Field label="游戏类型" value={project.genre} limit={32} onChange={genre => update({ ...project, genre })} />
+      <Field label="作品类型" value={project.genre} limit={32} onChange={genre => update({ ...project, genre })} />
       {project.kind === "showcase" && <Field label="展示状态" value={project.status} limit={32}
         onChange={status => update({ ...project, status })} />}
     </div>
     <Field label="作品简介" value={project.description} rows={3} limit={360}
       onChange={description => update({ ...project, description })} />
-    <h3>核心玩法</h3>
+    <h3>{project.kind === "website" ? "主要功能" : "核心玩法"}</h3>
     {project.features.map((feature, index) => {
       function change(value: typeof feature) {
         const features = project.features.map((item, i) => i === index ? value : item);
@@ -39,7 +39,7 @@ function ProjectForm({ project, update }: { project: Project; update: (next: Pro
       }
       return <div className="editor-feature" key={index}>
         <Field label={"亮点 " + (index + 1)} value={feature.title} limit={36} onChange={title => change({ ...feature, title })} />
-        <Field label={"玩法说明 " + (index + 1)} value={feature.description} rows={2} limit={180}
+        <Field label={"亮点说明 " + (index + 1)} value={feature.description} rows={2} limit={180}
           onChange={description => change({ ...feature, description })} />
       </div>;
     })}

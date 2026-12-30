@@ -20,6 +20,7 @@ export type Project = {
 } & (
   | { kind: "download"; release: Release }
   | { kind: "showcase"; status: string; release?: never }
+  | { kind: "website"; url: string; release?: never }
 );
 
 export function releaseFiles(version: string) {
@@ -76,6 +77,24 @@ export const projects: Project[] = [
       { title: "自己出一道谜题", description: "在沙盒里布置地形和设施，检查地图是否符合规则，再把地图代码分享给朋友。" },
     ],
   },
+  {
+    kind: "website",
+    slug: "score-radar",
+    name: "成绩雷达图分析系统",
+    englishName: "Score Radar Dashboard",
+    genre: "成绩分析与可视化",
+    description: "把各科成绩画在一张雷达图上，看看哪几科表现突出。也可以选两个人叠图对比，或按学科查看整体分数分布。",
+    url: "https://score-analysis-system.pages.dev/",
+    icon: "/score-radar/icon.svg",
+    screenshots: [
+      { src: "/score-radar/radar.svg", caption: "双人雷达图对比示意", width: 1280, height: 720 },
+    ],
+    features: [
+      { title: "录入与导入", description: "逐人填写各科分数，或按照模板整理好 CSV 文件，一次导入多人的成绩。" },
+      { title: "双人对比", description: "选择两个人，把两组成绩叠在同一张雷达图上，沿各科对应的轴比较差距。" },
+      { title: "整体分析", description: "按总分或单科查看排名与成绩分布，还可以导出排行榜和分析报告。" },
+    ],
+  },
 ];
 
 function validRelease(value: unknown) {
@@ -104,6 +123,7 @@ export function validProjects(value: unknown): value is Project[] {
       || !features.every(f => hasFields(f, ["title", "description"]) && plainText(f.title, 36)
         && plainText(f.description, 180, 3))) return false;
     if (source.kind === "download") return validRelease(item.release);
+    if (source.kind === "website") return item.url === source.url;
     return plainText(item.status, 32) && !/下载|安装包|仓库|愿望单|github|releases?|\.exe|\.apk/i.test(JSON.stringify(item));
   });
 }

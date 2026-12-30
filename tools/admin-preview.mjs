@@ -93,7 +93,7 @@ const server = createServer(async (req, res) => {
       return send(response.status, Buffer.from(await response.arrayBuffer()), headers);
     }
     const path = url.pathname === "/" ? "/index.html" : url.pathname;
-    if (!/^\/(index\.html|favicon\.svg|(?:assets|games|pdfjs)\/[a-zA-Z0-9_.\/-]+)$/.test(path) || path.includes("..")) return send(404);
+    if (!/^\/(index\.html|favicon\.svg|(?:assets|games|score-radar|pdfjs)\/[a-zA-Z0-9_.\/-]+)$/.test(path) || path.includes("..")) return send(404);
     let data = readFileSync("dist" + path);
     if (path === "/index.html") data = data.toString().replace("<body>", '<body data-isolated-preview>');
     return send(200, data, { "Content-Type": types[path.split(".").pop()] || "application/octet-stream" });

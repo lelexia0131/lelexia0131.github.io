@@ -9,6 +9,10 @@ export async function readContent(db: D1Database): Promise<SiteContent> {
   try {
     const json = await db.prepare("SELECT data FROM site_content WHERE id = 1").first<string>("data");
     const value: unknown = json && JSON.parse(json);
+    // Older saved profiles predate Score Radar. Validate the complete list before using it.
+    if (hasFields(value, ["profile", "projects"]) && Array.isArray(value.projects) && value.projects.length === 2) {
+      value.projects.push(projects[2]);
+    }
     if (valid(value)) return value;
   } catch {
     // The public site can run before the content migration is installed.

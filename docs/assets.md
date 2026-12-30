@@ -9,6 +9,7 @@
 | `public/games/wildgrid/icon.svg` | 512 × 512 画布的矢量图标 |
 | `public/games/wildgrid/adventure.png` | 1280 × 900 冒险模式营地 |
 | `public/games/wildgrid/survival.png` | 1280 × 900 荒野求生地图 |
+| `public/score-radar/icon.svg`、`radar.svg` | 成绩雷达图分析系统的原创图标和对比示意图，不含真实成绩或学生信息 |
 
 五域纷争于 2026-12-29 核对的最新正式版为 [v1.3.2](https://github.com/lelexia0131/FiveRealms/releases/tag/v1.3.2)，发布日期为 2026-09-18。Windows 安装包为 `FiveRealms-Setup-1.3.2.exe`。野格目前只作展示，计划登陆 Steam。
 

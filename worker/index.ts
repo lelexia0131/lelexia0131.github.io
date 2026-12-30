@@ -98,7 +98,7 @@ async function route(request: Request, env: Env) {
     return getMaterial(request, env, file[1], searchParams.get("download") === "1", file[2]);
   }
 
-  const metric = /^\/api\/(visit|like)\/(site|fiverealms|wildgrid)$/.exec(pathname);
+  const metric = /^\/api\/(visit|like)\/(site|fiverealms|wildgrid|score-radar)$/.exec(pathname);
   if (!metric || (metric[1] === "like" && metric[2] === "site")) return new Response(null, { status: 404 });
   if (method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
   const [, action, slug] = metric;

@@ -1,8 +1,9 @@
-import type { BucketUsage, Metric, UsageReport } from "../src/data/usage";
+import type { BucketUsage, Metric, R2Billing, UsageReport } from "../src/data/usage";
 
 export interface UsageEnv {
   CF_ACCOUNT_ID?: string;
   CF_ANALYTICS_TOKEN?: string;
+  CF_BILLING_TOKEN?: string;
   CF_D1_ID?: string;
   CF_R2_BUCKET?: string;
   FILES?: R2Bucket;
@@ -63,6 +64,44 @@ async function listBucket(bucket: R2Bucket): Promise<BucketUsage> {
 type Storage = { payloadSize: number; metadataSize: number };
 type R2Metrics = { standard: { published: Storage; uploaded: Storage } };
 type Database = { uuid: string; file_size: number };
+type Sample<T> = { dimensions: { datetime: string; bucketName?: string; databaseId?: string }; max: T };
+
+// Storage is a gauge. Sum only the last sample for each resource, never a series of snapshots.
+function latest<T>(rows: Sample<T>[] | null, key: "bucketName" | "databaseId") {
+  if (!rows?.length || rows.length >= 10000) return null;
+  const resources = new Map<string, Sample<T>>();
+  for (const row of rows) {
+    const id = row?.dimensions?.[key];
+    if (!id || !row.max || !Number.isFinite(Date.parse(row.dimensions.datetime))) return null;
+    const last = resources.get(id);
+    if (!last || Date.parse(row.dimensions.datetime) > Date.parse(last.dimensions.datetime)) resources.set(id, row);
+  }
+  return resources;
+}
+
+type Charge = {
+  ServiceFamilyName: string; ServiceName: string; ChargeCategory: string; ConsumedUnit: string;
+  ConsumedQuantity: number; BillingPeriodStart: string; ChargePeriodEnd: string;
+};
+
+function storageBill(rows: Charge[] | undefined): R2Billing {
+  if (!Array.isArray(rows)) return { status: "unavailable" };
+  const storage = rows.filter(row => row?.ChargeCategory === "Usage"
+    && /\bR2\b/i.test(row.ServiceFamilyName + " " + row.ServiceName)
+    && /storage/i.test(row.ServiceName) && !/infrequent|\bIA\b/i.test(row.ServiceName)
+    && /^GB[ -]?months?$/i.test(row.ConsumedUnit));
+  if (!storage.length) return { status: "pending" };
+  const start = storage[0].BillingPeriodStart;
+  let gbMonths = 0, through = 0;
+  for (const row of storage) {
+    const end = Date.parse(row.ChargePeriodEnd);
+    if (row.BillingPeriodStart !== start || !(end > Date.parse(start))
+      || !Number.isFinite(row.ConsumedQuantity) || row.ConsumedQuantity < 0) return { status: "unavailable" };
+    gbMonths += row.ConsumedQuantity;
+    through = Math.max(through, end);
+  }
+  return { status: "ready", start: start.slice(0, 10), through: new Date(through).toISOString(), gbMonths };
+}
 
 export async function usage(env: UsageEnv): Promise<UsageReport> {
   const checkedAt = new Date().toISOString();
@@ -72,17 +111,17 @@ export async function usage(env: UsageEnv): Promise<UsageReport> {
   const token = env.CF_ANALYTICS_TOKEN;
   const report: UsageReport = {
     configured: !!(account && token), checkedAt, dayStart, monthStart,
-    d1: { rowsRead: null, rowsWritten: null, accountBytes: null, databaseBytes: null },
-    r2: { ...missingBucket, standardBytes: null, classA: null, classB: null },
+    d1: { rowsRead: null, rowsWritten: null, accountBytes: null, accountSource: null, databaseBytes: null },
+    r2: { ...missingBucket, standardBytes: null, accountSource: null, classA: null, classB: null, billing: { status: "unconfigured" } },
     workerRequests: null,
   };
   if (!account || !token) return report;
 
-  async function read<T>(path: string, body?: string) {
+  async function read<T>(path: string, body?: string, credential = token) {
     try {
       const r = await fetch(endpoint + path, {
         method: body ? "POST" : "GET", body, redirect: "manual", signal: AbortSignal.timeout(5000),
-        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        headers: { Authorization: "Bearer " + credential, "Content-Type": "application/json" },
       });
       if (!r.ok) return null;
       const json = await r.json<T & { success?: boolean; errors?: unknown[] }>();
@@ -95,17 +134,16 @@ export async function usage(env: UsageEnv): Promise<UsageReport> {
 
   const rest = "/accounts/" + encodeURIComponent(account) + "/";
   const recent = new Date(Date.parse(checkedAt) - 24 * 3600000).toISOString();
-  async function graph<T>(dataset: string, start: string, fields: string, snapshot?: { key: string; value: string }) {
-    const filter = snapshot ? `, ${snapshot.key}: $target` : "";
-    const order = snapshot ? ", orderBy: [datetime_DESC]" : "";
-    const query = `query Usage($account: string!, $start: Time!, $end: Time!${snapshot ? ", $target: string!" : ""}) {
+  async function graph<T>(dataset: string, start: string, fields: string) {
+    const filter = dataset === "r2StorageAdaptiveGroups" ? ', storageClass: "Standard"' : "";
+    const query = `query Usage($account: string!, $start: Time!, $end: Time!) {
       viewer { accounts(filter: { accountTag: $account }) {
-        ${dataset}(limit: ${snapshot ? 1 : 10000}, filter: { datetime_geq: $start, datetime_leq: $end${filter} }${order}) {
+        ${dataset}(limit: 10000, filter: { datetime_geq: $start, datetime_leq: $end${filter} }) {
           ${fields}
         }
       } }
     }`;
-    const variables = { account, start, end: checkedAt, target: snapshot?.value };
+    const variables = { account, start, end: checkedAt };
     const response = await read<{ data: { viewer: { accounts: Record<string, T[]>[] } } }>(
       "/graphql", JSON.stringify({ query, variables }),
     );
@@ -114,16 +152,20 @@ export async function usage(env: UsageEnv): Promise<UsageReport> {
     return Array.isArray(rows) && rows.length ? rows : null;
   }
 
-  const [daily, workers, ops, databases, sizes, snapshot] = await Promise.all([
+  const [daily, workers, ops, databases, sizes, snapshots] = await Promise.all([
     graph<{ sum: { rowsRead: number; rowsWritten: number } }>("d1AnalyticsAdaptiveGroups", dayStart, "sum { rowsRead rowsWritten }"),
     graph<{ sum: { requests: number } }>("workersInvocationsAdaptive", dayStart, "sum { requests }"),
     graph<Operation>("r2OperationsAdaptiveGroups", monthStart,
       "dimensions { actionType storageClass responseStatusCode } sum { requests }"),
     read<{ result: Database[]; result_info: { total_count: number } }>(rest + "d1/database?fields=uuid,file_size&per_page=1000"),
     read<{ result: R2Metrics }>(rest + "r2/metrics"),
-    env.CF_R2_BUCKET && graph<{ max: { payloadSize: number; objectCount: number } }>("r2StorageAdaptiveGroups", recent,
-      "dimensions { datetime } max { payloadSize objectCount }", { key: 'storageClass: "Standard", bucketName', value: env.CF_R2_BUCKET }),
+    graph<Sample<Storage & { objectCount: number }>>("r2StorageAdaptiveGroups", recent,
+      "dimensions { bucketName datetime } max { payloadSize metadataSize objectCount }"),
   ]);
+  if (env.CF_BILLING_TOKEN) {
+    const bill = await read<{ result: Charge[] }>(rest + "billable-usage", undefined, env.CF_BILLING_TOKEN);
+    report.r2.billing = storageBill(bill?.result);
+  }
 
   if (daily?.length === 1) {
     report.d1.rowsRead = metric(daily[0]?.sum?.rowsRead);
@@ -134,18 +176,28 @@ export async function usage(env: UsageEnv): Promise<UsageReport> {
 
   const dbs = databases?.result;
   if (Array.isArray(dbs) && dbs.length && dbs.every(db => db?.uuid && metric(db.file_size) !== null)) {
-    if (dbs.length === databases?.result_info?.total_count && new Set(dbs.map(db => db.uuid)).size === dbs.length) {
-      report.d1.accountBytes = metric(dbs.reduce((sum, db) => sum + db.file_size, 0));
-    }
     report.d1.databaseBytes = metric(dbs.find(db => db.uuid === env.CF_D1_ID)?.file_size);
+    if (report.d1.databaseBytes !== null && dbs.length === databases?.result_info?.total_count
+      && new Set(dbs.map(db => db.uuid)).size === dbs.length) {
+      report.d1.accountBytes = metric(dbs.reduce((sum, db) => sum + db.file_size, 0));
+      report.d1.accountSource = "api";
+    }
   }
-  if (env.CF_D1_ID && report.d1.databaseBytes === null) {
-    const latest = await graph<{ max: { databaseSizeBytes: number } }>("d1StorageAdaptiveGroups", recent,
-      "dimensions { datetime } max { databaseSizeBytes }", { key: "databaseId", value: env.CF_D1_ID });
-    report.d1.databaseBytes = metric(latest?.[0]?.max?.databaseSizeBytes);
+  if (env.CF_D1_ID && report.d1.accountBytes === null) {
+    const samples = latest(await graph<Sample<{ databaseSizeBytes: number }>>("d1StorageAdaptiveGroups", recent,
+      "dimensions { databaseId datetime } max { databaseSizeBytes }"), "databaseId");
+    report.d1.databaseBytes ??= metric(samples?.get(env.CF_D1_ID)?.max.databaseSizeBytes);
+    if (samples?.has(env.CF_D1_ID)) {
+      const values = Array.from(samples.values(), row => row.max.databaseSizeBytes);
+      if (values.every(n => metric(n) !== null)) {
+        report.d1.accountBytes = metric(values.reduce((sum, n) => sum + n, 0));
+        report.d1.accountSource = "analytics";
+      }
+    }
   }
 
-  const sample = snapshot ? snapshot[0]?.max : null;
+  const buckets = latest(snapshots, "bucketName");
+  const sample = env.CF_R2_BUCKET ? buckets?.get(env.CF_R2_BUCKET)?.max : null;
   if (metric(sample?.payloadSize) !== null && metric(sample?.objectCount) && sample) {
     Object.assign(report.r2, { bucketBytes: sample.payloadSize, objectCount: sample.objectCount, storageSource: "analytics" });
   } else if (env.FILES) {
@@ -159,6 +211,17 @@ export async function usage(env: UsageEnv): Promise<UsageReport> {
     const bytes = parts.reduce<number>((sum, n) => sum + Number(n), 0);
     if (bytes >= (report.r2.bucketBytes ?? 0) && (bytes > 0 || report.r2.objectCount === 0)) {
       report.r2.standardBytes = metric(bytes);
+      report.r2.accountSource = "api";
+    }
+  }
+  if (report.r2.standardBytes === null && buckets && sample) {
+    const values = Array.from(buckets.values(), row => [row.max.payloadSize, row.max.metadataSize]).flat();
+    if (values.every(n => metric(n) !== null)) {
+      const bytes = metric(values.reduce((sum, n) => sum + n, 0));
+      if (bytes !== null && bytes >= (report.r2.bucketBytes ?? 0)) {
+        report.r2.standardBytes = bytes;
+        report.r2.accountSource = "analytics";
+      }
     }
   }
   return report;

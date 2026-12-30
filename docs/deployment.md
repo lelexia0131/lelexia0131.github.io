@@ -19,7 +19,9 @@
 
 ## 用量统计
 
-Worker 通过 `CF_ACCOUNT_ID`、`CF_D1_ID`、`CF_R2_BUCKET` 定位账户和本站资源。`CF_ANALYTICS_TOKEN` 使用限定账户的只读令牌，授予所需分析查询和 D1、R2 元数据读取权限。缺失的读权限可能只影响部分指标。不要将 Wrangler 的登录令牌交给浏览器或 Worker。分析数据延迟时，本站桶会尝试用绑定列举对象核对载荷大小和数量，最多 5 次列表请求。
+Worker 通过 `CF_ACCOUNT_ID`、`CF_D1_ID`、`CF_R2_BUCKET` 定位账户和本站资源。`CF_ANALYTICS_TOKEN` 使用限定账户的 Account Analytics Read 令牌。账户容量优先取 R2 账户指标和 D1 数据库清单。没有完整清单时，用最近 24 小时内各标准存储桶或数据库的最新上报值求和，标为估算。本站桶单列文件大小，必要时最多调用 5 次列表请求核对。不要将 Wrangler 的登录令牌交给浏览器或 Worker。
+
+可选的 `CF_BILLING_TOKEN` 作为独立的 Worker Secret 保存，权限仅为目标账户 Billing Read。该权限也能读取发票等资料。后台只请求[当前账期用量](https://developers.cloudflare.com/api/billing/usage/methods/get-v1/)，只汇总明确以 GB·月计量的 R2 标准存储记录，未返回记录时不会显示为零。原始账单、其他产品、账号和订阅标识不会发往前端。隔离预览的本地快照不使用账单令牌。
 
 用量按[免费 D1 口径](https://developers.cloudflare.com/d1/platform/pricing/)、[D1 容量上限](https://developers.cloudflare.com/d1/platform/limits/)、[R2 Standard 定价](https://developers.cloudflare.com/r2/pricing/)和 [Workers 免费日额度](https://developers.cloudflare.com/workers/platform/limits/)提示。每日读写量与请求量以 UTC 零点为界。R2 操作按 UTC 自然月统计，实际账期可能不同。当前存储占用与按每日峰值平均计算的 GB·月不同。面板只用于提醒，不能替代 Cloudflare 账单。
 

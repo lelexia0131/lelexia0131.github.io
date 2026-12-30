@@ -68,7 +68,8 @@
 .meter-values b { font-weight: 630; color: var(--number); }
 .workers-panel { display: grid; grid-template-columns: 25% 1fr; margin-top: 22px; align-items: center; }
 .workers-panel .meter { margin: 0; }
-.r2-panel .usage-note { margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--line); }
+.billing-pending { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 15px; }
+.billing-pending p { width: 100%; color: var(--muted); font-size: 14px; }
 .usage-explanation { align-items: start; margin-top: 20px; color: var(--muted); }
 .usage-explanation svg { margin-top: 4px; }
 .usage > .usage-note { margin-bottom: 18px; color: var(--body); }

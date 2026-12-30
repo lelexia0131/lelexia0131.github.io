@@ -16,20 +16,24 @@ function Portfolio({ projects }: { projects: Project[] }) {
       <div className="portfolio">
         {projects.map((project) => {
           const cover = project.screenshots[0];
-          return <Link key={project.slug} className="work" to={`/works/${project.slug}`}>
+          return <article key={project.slug} className="work">
             <div className="cover">
               <img src={cover.src} width={cover.width} height={cover.height} alt={cover.caption} decoding="async" />
             </div>
-            <div className="work-heading">
+            <Link className="work-heading" to={`/works/${project.slug}`}>
               <img src={project.icon} width="54" height="54" alt="" />
               <div><h2>{project.name}</h2><span>{project.englishName}</span></div>
               <ArrowRight size={24} />
-            </div>
+            </Link>
             <div className="work-meta">
               <span>{project.genre}</span>
-              <span>{project.kind === "download" ? project.release.packages.map(p => p.platform).join(" / ") : project.status}</span>
+              {project.kind === "website"
+                ? <a href={project.url} target="_blank" rel="noopener noreferrer" aria-label={`打开${project.name}（新标签页）`}>
+                    打开网站 <ArrowUpRight size={16} />
+                  </a>
+                : <span>{project.kind === "download" ? project.release.packages.map(p => p.platform).join(" / ") : project.status}</span>}
             </div>
-          </Link>;
+          </article>;
         })}
       </div>
     </section>
@@ -113,28 +117,31 @@ function WorkStats({ project }: { project: Project }) {
 
 function Detail({ project }: { project: Project }) {
   const release = project.release;
+  const action = project.kind === "website" ? "打开网站" : "前往 GitHub 下载";
   return <>
     <Title name={project.name} />
     <article className="shell content detail" style={{ overflowWrap: "anywhere" }}>
       <Back to="/works">全部作品</Back>
       <div className="showcase">
         <header>
-          <div className="work-heading">
+          <div className={project.kind === "website" ? "work-heading website-heading" : "work-heading"}>
             <img src={project.icon} alt="" width="76" height="76" />
             <div><h1>{project.name}</h1><span>{project.englishName}</span></div>
           </div>
           <h2>{project.genre}</h2>
           <p style={{ whiteSpace: "pre-line" }}>{project.description}</p>
-          {project.kind === "download"
-            ? <a className="button" href={project.release.url} target="_blank" rel="noopener noreferrer"
-                aria-label="前往 GitHub 下载（在新标签页打开）">前往 GitHub 下载 <ArrowUpRight size={19} /></a>
-            : <span className="status">{project.status}</span>}
+          {project.kind === "showcase"
+            ? <span className="status">{project.status}</span>
+            : <a className="button" href={project.kind === "website" ? project.url : project.release.url}
+                target="_blank" rel="noopener noreferrer" aria-label={`${action}（在新标签页打开）`}>
+                {action} <ArrowUpRight size={19} />
+              </a>}
           <WorkStats project={project} />
         </header>
         <Gallery project={project} />
       </div>
       <section className="detail-section">
-        <h2>核心玩法</h2>
+        <h2>{project.kind === "website" ? "主要功能" : "核心玩法"}</h2>
         <div className="features">{project.features.map((feature, index) =>
           <div key={index}><h3>{feature.title}</h3><p style={{ whiteSpace: "pre-line" }}>{feature.description}</p></div>
         )}</div>

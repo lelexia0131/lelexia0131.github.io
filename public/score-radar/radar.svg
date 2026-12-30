@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="night" x1="0" x2="1" y1="0" y2=".75">
+      <stop stop-color="#0a3057"/><stop offset=".52" stop-color="#101c42"/><stop offset="1" stop-color="#281b56"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".8" y2="1">
+      <stop stop-color="#44dbff" stop-opacity=".68"/><stop offset="1" stop-color="#2167ff" stop-opacity=".26"/>
+    </linearGradient>
+    <linearGradient id="violet" x1=".15" x2="1" y1="1" y2="0">
+      <stop stop-color="#5345ff" stop-opacity=".36"/><stop offset="1" stop-color="#c078ff" stop-opacity=".72"/>
+    </linearGradient>
+    <pattern id="points" width="40" height="40" patternUnits="userSpaceOnUse">
+      <circle r="1.5" cx="20" cy="20" fill="#adceff" opacity=".32"/>
+    </pattern>
+    <path id="ring" vector-effect="non-scaling-stroke" d="M0-300 260-150V150L0 300-260 150V-150Z"/>
+    <circle id="point" r="8" stroke="#f4fbff" stroke-width="4"/>
+  </defs>
+  <path fill="url(#night)" d="M0 0H1280V720H0Z"/>
+  <path fill="url(#points)" d="M0 0H1280V720H0Z"/>
+  <g transform="translate(640 360)">
+    <g stroke="#9abafa" stroke-width="1.5" fill="none">
+      <g opacity=".13">
+        <use href="#ring" transform="scale(2.5)"/><use href="#ring" transform="scale(2.2)"/>
+        <use href="#ring" transform="scale(1.9)"/><use href="#ring" transform="scale(1.6)"/>
+        <use href="#ring" transform="scale(1.3)"/>
+      </g>
+      <path d="M0-360V360M-624-360 624 360M-624 360 624-360" opacity=".37"/>
+      <use href="#ring" opacity=".75"/>
+      <g opacity=".54">
+        <use href="#ring" transform="scale(.8)"/><use href="#ring" transform="scale(.6)"/>
+        <use href="#ring" transform="scale(.4)"/><use href="#ring" transform="scale(.2)"/>
+      </g>
+    </g>
+    <g stroke-linejoin="round" stroke-width="6">
+      <path d="M0-162 242-140 137 79 0 267-153 88-212-122Z" fill="url(#violet)" stroke="#c798ff"/>
+      <path d="M0-270 145-84 228 132 0 163-244 141-120-69Z" fill="url(#blue)" stroke="#61dcff"/>
+    </g>
+    <g fill="#ac74ff">
+      <use href="#point" y="-162"/><use href="#point" x="242" y="-140"/><use href="#point" x="137" y="79"/>
+      <use href="#point" y="267"/><use href="#point" x="-153" y="88"/><use href="#point" x="-212" y="-122"/>
+    </g>
+    <g fill="#459dff">
+      <use href="#point" y="-270"/><use href="#point" x="145" y="-84"/><use href="#point" x="228" y="132"/>
+      <use href="#point" y="163"/><use href="#point" x="-244" y="141"/><use href="#point" x="-120" y="-69"/>
+    </g>
+  </g>
+</svg>
