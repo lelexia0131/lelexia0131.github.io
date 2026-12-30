@@ -3,17 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#faf8f3" />
-    <meta
-      name="description"
-      content="Lelexia 的个人博客，分享五域纷争（FiveRealms）与野格（Wildgrid）两款游戏及开发记录。"
-    />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta property="og:title" content="Lelexia's Blog" />
-    <meta property="og:description" content="Lelexia 的个人博客，分享五域纷争与野格两款游戏及开发记录。" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="你好，我是 Lelexia，一名正在努力学习的学生。我喜欢钻研数学与计算机难题，也喜欢开发独立游戏。" />
+    <meta property="og:title" content="Lelexia 的个人主页" />
+    <meta property="og:description" content="你好，我是 Lelexia，一名正在努力学习的学生。我喜欢钻研数学与计算机难题，也喜欢开发独立游戏。" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://blog.lelexia.ccwu.cc/" />
-    <title>Lelexia 的个人博客 · 五域纷争与野格</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Lelexia 的个人主页</title>
+    <script>
+      let preference
+      try { preference = localStorage.getItem("theme") } catch {}
+      const root = document.documentElement
+      root.dataset.preference = ["dark", "light"].includes(preference) ? preference : "system"
+      root.dataset.theme = root.dataset.preference === "system"
+        ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+        : preference
+    </script>
+    <style>html{background:#fafbfe}html[data-theme=dark]{background:#0b0d13}</style>
   </head>
   <body>
     <div id="root"></div>

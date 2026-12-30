@@ -1,24 +1,15 @@
-# 内容与素材来源
+# 站点素材
 
-核对日期：2026-10-11。游戏项目只读，未修改游戏本体。
+游戏图标和运行截图来自已公开的作品素材。保留原图颜色与像素，截图用于说明玩法，不代表最新版本的界面。
 
-| 网站资源 | 本地原始来源 | 处理 |
-| --- | --- | --- |
-| `public/games/fiverealms/icon.png` | `D:\FiveRealms\assets\ui\five-realms.ico` | 无损提取原始 256×256 图层，保留 RGBA 像素与比例 |
-| `public/games/fiverealms/gameplay.png` | `D:\FiveRealms\reports\network-ui\singleplayer.png` | 原文件复制，单人对局运行截图 |
-| `public/games/wildgrid/icon.svg` | `D:\Wildgrid\public\icon.svg` | 原文件复制，无设计修改 |
-| `public/games/wildgrid/adventure.png` | `D:\Wildgrid\.desktop-smoke\day31\game-1280.png` | 原文件复制，Day 41 运行截图 |
-| `public/games/wildgrid/survival.png` | `D:\Wildgrid\reports\survival-badges\game-desktop.png` | 原文件复制，荒野求生运行截图 |
+| 文件 | 内容 |
+| --- | --- |
+| `public/games/fiverealms/icon.png` | 256 × 256 游戏图标 |
+| `public/games/fiverealms/gameplay.jpg` | 1707 × 960 单人对局，原 JPEG 数据仅校正扩展名 |
+| `public/games/wildgrid/icon.svg` | 512 × 512 画布的矢量图标 |
+| `public/games/wildgrid/adventure.png` | 1280 × 900 冒险模式营地 |
+| `public/games/wildgrid/survival.png` | 1280 × 900 荒野求生地图 |
 
-截图展示已有界面，不将历史运行画面标注为最新版截图。详情页完整保留截图比例。App 图标使用 `object-fit: contain`。
+五域纷争于 2026-12-29 核对的最新正式版为 [v1.3.2](https://github.com/lelexia0131/FiveRealms/releases/tag/v1.3.2)，发布日期为 2026-09-18。Windows 安装包为 `FiveRealms-Setup-1.3.2.exe`。野格目前只作展示，计划登陆 Steam。
 
-作品介绍依据两个项目 README。FR 公开版本核对自 [v1.3.2](https://github.com/lelexia0131/FiveRealms/releases/tag/v1.3.2)，Windows 附件为 `FiveRealms-Setup-1.3.2.exe`。
-
-WG 的 [v1.0.0](https://github.com/lelexia0131/Wildgrid/releases/tag/v1.0.0) 于本次任务按所有者要求发布，目标提交 `d3a128971971e6a940fc30d2fd217c166b6fdd06`。使用已有构建，不重新编译、不修改游戏源码。Windows EXE 文件版本 1.0.0，SHA-512 与 `release/latest.yml` 匹配；APK 包名 `com.wildgrid.game`、versionName 1.0.0、versionCode 4、minSdk 24。
-
-| WG 公开附件 | 字节数 | SHA-256 |
-| --- | ---: | --- |
-| `Wildgrid-Setup-1.0.0-x64.exe` | 111553506 | `284e0b87755ec7cc32e4257c592a29174bfedec7253cea09bf2232601c241fe6` |
-| `Wildgrid-v1.0.0.apk` | 4421322 | `04b98bd51406591ebb0a3ba7d6364294c07bd1a76e48f7b7567c38fd9bfb3f1e` |
-
-GitHub 两个附件的 digest 与本地 SHA-256 一致。APK 只改附件名，原文件为 `野格-v1.0.0.apk`。安装指引如实注明 Windows 未配置代码签名、Android 沿用现有 debug 签名。网站公开资源与构建产物不包含安装包。
+品牌标识和 favicon 共用 `public/favicon.svg`。首页三叶结用参数方程绘制。关于页棋盘与资源页插图为站内 SVG。Manrope 由 Fontsource 提供，许可见 [SIL Open Font License](../public/Manrope-OFL.txt)。

@@ -1,48 +1,57 @@
-# Lelexia's Blog
+# Lelexia 的个人主页
 
-Lelexia 的个人开发者博客与作品展示站。正式域名：<https://blog.lelexia.ccwu.cc/>。
+React、TypeScript 和 Vite 构建前端，HashRouter 支持详情页直达和刷新。GitHub Pages 托管界面，Cloudflare Worker 读取 D1 目录和私有 R2 中的课程文件。Manrope、游戏图片和 PDF 预览引擎随站点提供，中文使用系统字体。
 
-## 开发与构建
+## 本地运行
 
-需要 Node.js 22.12+（当前使用 Node.js 24）。
+建议使用 Node.js 24。首次运行先安装依赖。已备好审核副本时，执行以下命令启动本地 API。
 
 ```sh
 npm ci
-npm run dev
-npm run build
-npm run preview
+npm run seed
+npm run worker
 ```
 
-`npm run build` 执行 TypeScript 检查并生成 `dist/`，由 GitHub Actions 发布到 GitHub Pages。无需数据库或服务端应用。网站代码不请求外部字体、媒体或 API。
+在第二个终端运行 `npm run dev`，或运行 `npm run build` 和 `npm run preview` 检查生产构建。Vite 将本地 `/api` 转发给 Worker。课程文件与本地数据库不进入 Git，在新环境中需要单独准备。发布方式见[部署说明](docs/deployment.md)。
 
-## 页面与内容
+| 路径 | 内容 |
+| --- | --- |
+| `/#/` | 个人介绍和交互式曲线。可暂停，系统减少动态效果时跳过入场动画并默认静止 |
+| `/#/works`、`/#/works/:slug` | 作品列表与详情。截图可以放大，方向键切换，Escape 关闭 |
+| `/#/resources`、`/#/resources/:slug` | 学科目录、资料分类、PDF 和只读阅读器。旧的 `/#/articles` 及其子路径自动跳转到资源页 |
+| `/#/about` | 关于我、关于本站和版权说明 |
 
-- `/#/`：个人介绍、两款精选作品及真实版本发布动态。
-- `/#/works`：五域纷争（FR）与野格（WG）。
-- `/#/works/fiverealms`、`/#/works/wildgrid`：真实图标、玩法、截图预览、支持平台、更新与安装指引。
-- `/#/articles`：文章列表，目前为空；真实文章添加后由 `/#/articles/:slug` 阅读页展示。
-- `/#/about`：个人介绍及 GitHub 联系入口。
+## 添加或更新作品
 
-仅有首页、作品、文章、关于四个主栏目。截图支持点击放大、键盘左右切换和 Escape 关闭。未识别地址显示 404 页面。
+1. 先核对素材公开范围和图片元数据，再把图标和截图放入 `public/games/<slug>/`。已有素材见[素材记录](docs/assets.md)。
+2. 在 [projects.ts](src/data/projects.ts) 的 `projects` 里添加一项。填写唯一的 `slug`、中英文名称、类型、简介、图标、玩法和至少一张截图。截图写明实际宽高与画面描述，第一张用作封面。
+3. 选择展示方式。仅展示的作品用 `kind: "showcase"` 和 `status`，不能填写 `release`。可下载的作品用 `kind: "download"`，在 `release` 填写版本号、发布日期、更新摘要、正式发布页和各平台实际安装包名称。
+4. 版本信息由构建时的数据决定。更新前排除草稿和预发布，逐个核对正式版附件。构建后检查详情页的图片比例、键盘操作和外链。
 
-所有“前往 GitHub 下载”按钮都在新标签页打开对应 GitHub Releases，不包含安装包直链、镜像或下载代理。
+## 添加课程资料
 
-## 内容维护
+学科和文件条目在 [catalog.mjs](worker/catalog.mjs)。学科按时间从早到晚排列，同学期按培养方案顺序，选修课参照作业时间插入。没有资料的学科不显示。界面类别在 [courses.ts](src/data/courses.ts)。作业下设作业题、实验、Project 和其它。
 
-- `src/data/projects.ts`：已公开作品数据。新增作品时添加数据即可生成卡片与详情页；不要提前加入未公开项目。
-- `src/data/articles.ts`：真实文章数组。每篇包含唯一 `slug`、标题、日期、分类、摘要与正文段落；当前为空数组。
-- `public/games/`：真实图标与截图，来源见 [素材记录](docs/assets.md)。
-- `src/App.tsx`：页面、共享导航、截图预览和文章阅读布局。
-- `src/styles.css`：统一视觉、响应式布局与减少动画适配。
+1. 在仓库外制作可以公开的副本，完成下面的隐私检查。仓库本身也可能公开，原件、草稿和未经审核的附件都留在仓库外。
+2. 在 `catalog` 中找到或新增学科，设置唯一的 `slug`、正式课程名 `name` 和 `files`。每份文件的 `id` 在学科内唯一，标识仅使用小写字母、数字和短横线。不要把课程文件放进 `public/`。
+3. 历年卷使用 `past(id, 页数, 学年起始年, 学期, 场次, 备注)`。秋冬为 1，春夏为 2。回忆卷在备注填写 `（回忆版）`。模拟卷使用 `mock(id, 页数, 场次, 中文序号, 备注)`。场次填写期中、期末或第几次小测。无依据的年份留空。复习资料使用 `review(id, 页数, 标题)`。作业填写 `type: "作业"` 与对应 `subtype`。
+4. [访问规则](worker/access.ts)仅允许历年试卷、模拟试卷、复习资料以 PDF 提供下载。审核通过的普通资料放在 `materials/<slug>-<id>.pdf`。历年卷按考试学期从新到旧排列。
+5. 个人报告、作业和源码使用 `assignment(id, 标题, 子类)`。逐页去除敏感内容，再生成带版权页脚的 WebP 预览，按 `materials/readonly/<slug>-<id>/1.webp` 起连续编号。可选的 `index.json` 是逐页对应的文件名数组，仅使用不含身份信息的相对路径。不要在目录中放个人原件、源码或压缩包。大物实验排除预习章节和独立预习稿，数据记录图、签字和照片原位置留白。
+6. 运行 `npm run seed` 更新本地 R2 和 D1，复查文件名、顺序、页数和权限。此命令用当前清单替换本地目录，保留统计，不上传云端。只读条目只导入预览图片，Worker 对原文件和下载请求返回 403。实验源码按文件及页码查看，展示的片段不包含全部工程依赖。
+7. 保持 R2 私有。上架前确认每份资料的展示和分享权限。网站的只读模式不提供原件，但预览图本身能被浏览器保存或截图，不能替代内容审核或访问认证。
 
-版本信息是构建时快照。发布新版本后，核对 Releases 的附件，再更新作品数据并构建。
+## 统计口径
 
-## GitHub Pages 自动部署
+- 每次加载网站记一次站点浏览，每次进入作品详情记一次作品浏览。计数不区分独立访客。首页不展示数字。
+- 点赞按作品汇总，本地存储记录主题与已点赞标记。同一浏览器通常只能点一次，清除本地数据后可以重新点赞。
+- 资料预览成功显示第一页后计一次浏览，翻页、缩放和切换源码文件不会重复计数。关闭后重新打开算一次新浏览。下载统计显式下载请求，预览、HEAD 和非零起点的续传不计入。目录刷新时按相同文件标识保留计数。只读条目仅显示浏览量和预览按钮。
+- 五域纷争读取当前正式版 Windows 附件的 GitHub 下载数，缓存一小时。野格仅展示。
+- 应用数据库不保存访问者身份、IP 或用户代理信息。当前没有管理后台。
 
-复用仓库 `lelexia0131/lelexia0131.github.io` 和 `.github/workflows/deploy.yml`。推送到 `main` 或手动运行工作流后，使用 Node.js 24 执行 `npm ci`、`npm run build`，上传 `dist/` 并部署。仓库 Settings → Pages 的 Source 为 **GitHub Actions**。
+### 发布前隐私检查
 
-保留 Vite `base: "/"` 和 HashRouter，资源从自定义域名根目录加载，页面链接使用 `/#/…`，不需要服务端路由规则。FR/WG 的图标和截图随构建产物发布。
-
-Custom domain 在 GitHub Pages 设置中绑定为 `blog.lelexia.ccwu.cc`。Actions 部署不读取产物里的 `CNAME` 文件，因此不添加该文件；后续部署会保留仓库的域名设置。[GitHub 官方说明](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)。
-
-Cloudflare 仅负责 DNS：博客 CNAME 指向 `lelexia0131.github.io`，**DNS only（灰云）**，TTL Auto。先绑定 Pages 域名，再添加 DNS；证书签发后启用 Enforce HTTPS。不更新 VPS 文件，也不修改原有 A 记录、Nginx、Xray、443 分流或 Tunnel。配置与验证步骤见 [部署说明](docs/deployment.md)。
+- 只发布获准公开的内容。逐页核对正文、页眉页脚、截图、链接、二维码、文件名和路径，移除身份、联系方式、学校班级和设备等信息。无法确认的内容不发布。
+- 检查 PDF 的文档属性、XMP、批注、附件、隐藏图层与可提取文本。使用真正的密文删改并清除隐藏内容，避免用色块遮盖原文。
+- 检查办公文档的作者、最后编辑者、公司、修订记录、批注、备注、隐藏工作表、嵌入对象与外部连接。压缩包要解压后逐项检查。
+- 清理图片 EXIF、定位、嵌入缩略图和文本字段。导出后重新打开副本，复查元数据与可见内容。
+- 检查源数据、HTML、分享信息和 `dist/` 内的文件。构建不会自动清洗文档，文件名和文件内容都会公开。

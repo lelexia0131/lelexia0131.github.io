@@ -1,40 +1,13 @@
-# GitHub Pages 部署
+# 前端和资源服务
 
-配置日期：2026-10-11。博客目标地址：<https://blog.lelexia.ccwu.cc/>。
+本地按 [README](../README.md) 启动 Worker，使用 `npm run preview` 检查构建。Wrangler 的本地 D1 和 R2 与线上数据隔离。
 
-## 发布方式
+[现有工作流](../.github/workflows/deploy.yml) 在推送到 `main` 或手动触发时使用 Node.js 24 构建，将 `dist/` 交给 GitHub Pages。保留 Vite 的根路径和 HashRouter，无需配置服务端路由。
 
-- 现有仓库：`lelexia0131/lelexia0131.github.io`，分支 `main`。
-- 复用 `.github/workflows/deploy.yml`：Node.js 24、`npm ci`、`npm run build`，发布目录 `dist/`。
-- Settings → Pages → Source：**GitHub Actions**。
-- Custom domain：`blog.lelexia.ccwu.cc`。域名绑定保存在仓库 Pages 设置中；Actions 部署会忽略 `CNAME` 文件，不需要添加该文件。
-- 保留 Vite `base: "/"`、HashRouter 和当前博客设计；FR/WG 图标、截图及介绍一并发布。
+前端构建不会部署 Worker 或上传资料。正式绑定保存在单独的 `wrangler.production.jsonc` 中，由 Git 忽略。换机器时，复制[本地配置](../wrangler.jsonc)并填入现有 D1、私有 R2 和 Worker 自定义域名配置，关闭默认子域和版本预览地址。Worker 代码变化时，使用 `npx wrangler deploy --config wrangler.production.jsonc` 单独发布。
 
-## DNS 与 HTTPS
+生产库使用[数据库结构](../worker/schema.sql)。更新资料前先审核公开范围，按照[本地导入逻辑](../worker/seed.mjs)将普通 PDF 和只读预览页写入对应对象键，并同步目录。不要直接上传整个资料目录、个人文档、源码或压缩包，也不要迁移本地测试计数。上线前验证个人原件与下载接口均拒绝访问，单页预览和普通试卷的下载可用。
 
-先保存 GitHub Pages 自定义域名，再到 Cloudflare Zone **`lelexia.ccwu.cc`** 添加记录。DNS 委托已核实为 `aitana.ns.cloudflare.com` 和 `robert.ns.cloudflare.com`。只操作完整名称 `blog.lelexia.ccwu.cc`，不修改其他记录。
+将 Worker 的公开 HTTPS 源地址配置在 GitHub Actions 仓库变量 `VITE_API_ORIGIN` 中，不附加 `/api`。这个地址会进入前端构建，不能放入密钥。没有配置该变量时，线上静态页面仍可浏览，资料和统计不会请求本地接口。
 
-| 字段 | 值 |
-| --- | --- |
-| 类型 | CNAME |
-| Name | `blog` |
-| 完整名称 | `blog.lelexia.ccwu.cc` |
-| 目标 | `lelexia0131.github.io` |
-| Proxy status | **DNS only（灰云）** |
-| TTL | Auto |
-
-保存前核对最终完整名称为 `blog.lelexia.ccwu.cc`，不能在其他 Zone 下照填 `blog`。
-
-DNS 生效后，在仓库 Settings → Pages 确认证书已签发并启用 **Enforce HTTPS**。证书和该选项可能需要等待 GitHub 处理，不能通过启用 Cloudflare Proxy 规避等待。
-
-[GitHub 自定义域名说明](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)。
-
-## 更新与必要验证
-
-1. 更新博客源码或真实作品数据，执行 `npm run build`。
-2. 提交并推送到 `main`，确认该提交的 GitHub Actions 部署成功。
-3. 确认博客 CNAME 指向 GitHub Pages，A/AAAA 解析为 GitHub Pages 地址。
-4. 正常校验证书访问 HTTPS 首页，检查 JS、CSS、favicon、FR/WG 图标和截图。
-5. 检查桌面和移动端，以及 `/#/works/fiverealms`、`/#/works/wildgrid` 的文字和 Releases 链接。
-
-博客后续更新只由 GitHub Pages 发布。此前部署在 `lelexia.ccwu.cc` 的 VPS 站点保持现状；本次部署不操作 VPS 文件，不修改原有 A 记录、Nginx、Tunnel、VLESS、Xray 或 443 端口，也不重启服务。
+发布前检查首页标题与分享信息、浅深色主题、作品详情刷新、资源筛选、旧文章跳转和 404。核对 `dist/` 里的文件和[隐私检查清单](../README.md#发布前隐私检查)，确保不含测试资料或验收截图。
