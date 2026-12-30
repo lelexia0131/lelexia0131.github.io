@@ -75,7 +75,7 @@ function Header() {
   return <header className="site-header" ref={header}>
     <div className="shell header-inner">
       <Link className="brand" to="/" onClick={() => setOpen(false)}>
-        <img src="/favicon.svg" alt="" width="35" height="35" />Lelexia
+        <img src="/favicon.svg?v=7f7a8734" alt="" width="35" height="35" />Lelexia
       </Link>
       <ThemeSwitch />
       <button ref={menu} className="menu icon" aria-expanded={open} aria-controls="nav"
@@ -113,7 +113,7 @@ export default function App() {
     {entering && <div aria-hidden="true" className="entrance" onAnimationEnd={event => {
       if (event.target === event.currentTarget) setEntering(false);
     }}>
-      <img src="/favicon.svg" alt="" width="76" height="76" />
+      <img src="/favicon.svg?v=7f7a8734" alt="" width="76" height="76" />
     </div>}
     <a className="skip" href="#main-content" onClick={(event) => {
       event.preventDefault();

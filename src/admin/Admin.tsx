@@ -80,7 +80,7 @@ function Overview({ data }: { data: Dashboard }) {
 function Login({ error, configured }: { error: string; configured: boolean }) {
   return <main className="admin-login">
     <div className="gate">
-      <img src="/favicon.svg" width="54" height="54" alt="" />
+      <img src="/favicon.svg?v=7f7a8734" width="54" height="54" alt="" />
       <h1>Lelexia 管理后台</h1>
       <p>{preview ? "本地隔离预览，使用模拟身份测试登录。" : "仅限站主使用 GitHub 账号登录。"}</p>
       {error && <p role="alert">{error}</p>}
@@ -170,7 +170,7 @@ export default function Admin({ theme }: { theme: ReactNode }) {
       : !dashboard || status !== "ready" ? <Login error={error} configured={status === "guest"} />
       : <div className="admin-frame">
         <aside>
-          <Link to="/admin" className="brand"><img src="/favicon.svg" alt="" width="33" height="33" />Lelexia</Link>
+          <Link to="/admin" className="brand"><img src="/favicon.svg?v=7f7a8734" alt="" width="33" height="33" />Lelexia</Link>
           <nav aria-label="后台导航">
             {sections.map(({ path, title, Icon }) => <NavLink key={path} to={path} end>
               <Icon size={19} />{title}
