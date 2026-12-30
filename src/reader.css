@@ -22,6 +22,8 @@
   font-weight: 600;
 }
 .reader .icon { flex: none; }
+.reader .like-button { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 6px; color: var(--body); }
+.reader .like-button:hover, .reader .like-button.liked { color: var(--blue); opacity: 1; }
 .reader .paper {
   min-width: 0;
   background: var(--subtle);

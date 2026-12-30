@@ -7,6 +7,7 @@ import { NotFound } from "./Shared";
 const Works = lazy(() => import("./Works"));
 const Resources = lazy(() => import("./Resources"));
 const About = lazy(() => import("./About"));
+const Admin = lazy(() => import("./admin/Admin"));
 
 const links = [["/", "首页"], ["/works", "作品"], ["/resources", "资源"], ["/about", "关于"]];
 const themes = [
@@ -91,7 +92,7 @@ function Header() {
 
 export default function App() {
   const { pathname } = useLocation();
-  const [entering, setEntering] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [entering, setEntering] = useState(() => !pathname.startsWith("/admin") && !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const main = useRef<HTMLElement>(null);
   const previous = useRef(pathname);
   useEffect(() => {
@@ -101,6 +102,12 @@ export default function App() {
       previous.current = pathname;
     }
   }, [pathname]);
+
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return <Suspense fallback={<p className="shell loading" role="status">加载中…</p>}>
+      <Admin theme={<ThemeSwitch />} />
+    </Suspense>;
+  }
 
   return <>
     {entering && <div aria-hidden="true" className="entrance" onAnimationEnd={event => {

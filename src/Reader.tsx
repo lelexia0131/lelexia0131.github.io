@@ -5,6 +5,7 @@ import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { fileUrl, type Material, type UpdateCount } from "./data/courses";
 import { request } from "./api";
 import MaterialDownload from "./MaterialDownload";
+import LikeButton from "./LikeButton";
 import "./reader.css";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -122,6 +123,7 @@ export default function Reader({ file, onClose, update }: { file: Material; onCl
         <h2 id="reader-title">{file.name}</h2>
         {file.viewOnly && <div className="reader-rights">版权归原作者所有 · 仅限在线学习，未经许可不得转载或传播</div>}
       </div>
+      <LikeButton target={{ file: file.id }} initial={file.likes} onLike={likes => update(file.id, { likes })} />
       {!file.viewOnly && <>
         <a className="icon" href={fileUrl(file)} target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开原文件" title="打开原文件"><ArrowUpRight size={19} /></a>
         <MaterialDownload file={file} update={update} compact />

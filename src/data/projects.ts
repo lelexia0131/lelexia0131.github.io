@@ -1,3 +1,5 @@
+import { hasFields, plainText } from "./content";
+
 interface Release {
   version: string;
   date: string;
@@ -19,6 +21,13 @@ export type Project = {
   | { kind: "download"; release: Release }
   | { kind: "showcase"; status: string; release?: never }
 );
+
+export function releaseFiles(version: string) {
+  return {
+    url: "https://github.com/lelexia0131/FiveRealms/releases/tag/v" + version,
+    packages: [{ platform: "Windows", file: "FiveRealms-Setup-" + version + ".exe" }],
+  };
+}
 
 export const projects: Project[] = [
   {
@@ -45,8 +54,7 @@ export const projects: Project[] = [
         "联机支持队内和全体聊天、重选角色，以及在同一房间连续对局。",
         "修复 AI 长时间无响应的问题，优化概率计算和多人同步。",
       ],
-      url: "https://github.com/lelexia0131/FiveRealms/releases/tag/v1.3.2",
-      packages: [{ platform: "Windows", file: "FiveRealms-Setup-1.3.2.exe" }],
+      ...releaseFiles("1.3.2"),
     },
   },
   {
@@ -69,3 +77,33 @@ export const projects: Project[] = [
     ],
   },
 ];
+
+function validRelease(value: unknown) {
+  if (!hasFields(value, ["version", "date", "url", "packages", "changes"])) return false;
+  const { version, date, changes, packages, url } = value;
+  if (typeof version !== "string" || !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(version)) return false;
+  const expected = releaseFiles(version);
+  return typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date)
+    && url === expected.url && Array.isArray(packages) && packages.length === 1
+    && hasFields(packages[0], ["platform", "file"]) && packages[0].platform === "Windows"
+    && packages[0].file === expected.packages[0].file
+    && Array.isArray(changes) && changes.length >= 1 && changes.length <= 12
+    && changes.every(line => plainText(line, 240)) && new Set(changes).size === changes.length;
+}
+
+export function validProjects(value: unknown): value is Project[] {
+  if (!Array.isArray(value) || value.length !== projects.length) return false;
+  return projects.every((source, index) => {
+    const item: unknown = value[index];
+    if (!hasFields(item, Object.keys(source)) || item.slug !== source.slug || item.kind !== source.kind
+      || item.icon !== source.icon || JSON.stringify(item.screenshots) !== JSON.stringify(source.screenshots)) return false;
+    const { name, englishName, genre, description, features } = item;
+    if (!plainText(name, 18) || !plainText(englishName, 32) || !plainText(genre, 32)
+      || !plainText(description, 360, 4) || !Array.isArray(features) || features.length !== source.features.length
+      || !features.every(f => hasFields(f, ["title", "description"]) && plainText(f.title, 36)
+        && plainText(f.description, 180, 3))) return false;
+    if (source.kind === "download") return validRelease(item.release);
+    return plainText(item.status, 32) && !/下载|安装包|仓库|愿望单|github|releases?|\.exe|\.apk/i.test(JSON.stringify(item));
+  });
+}

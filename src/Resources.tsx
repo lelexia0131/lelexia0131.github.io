@@ -45,6 +45,7 @@ function FileRow({ file, preview, update }: { file: Material; preview: () => voi
       <p className="file-info">
         <span>{file.subtype ?? file.type} · {file.pages} 页 · {file.viewOnly ? "仅限在线浏览" : `PDF · ${size}`}</span>
         <span className="file-counts">{file.views} 次浏览{!file.viewOnly && ` · ${file.downloads} 次下载`}</span>
+        <span>{file.likes} 个赞</span>
       </p>
     </div>
     <div className="file-actions">

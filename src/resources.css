@@ -71,7 +71,7 @@
   border-bottom: 1px solid var(--line);
 }
 .file-row h2 { font-size: 17px; font-weight: 600; letter-spacing: 0; line-height: 1.6; }
-.file-info { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.file-info { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 20px; }
 .file-counts { font-variant-numeric: tabular-nums; }
 .file-name { text-align: left; }
 .file-actions { gap: 25px; }
@@ -101,6 +101,6 @@
   .file-row > svg { margin-top: 3px; }
   .file-row h2 { font-size: 16px; text-wrap: balance; }
   .task-heading { display: block; }
-  .file-info { flex-direction: column; }
+  .file-info > span:first-child { width: 100%; }
   .file-actions { grid-column: 2; }
 }

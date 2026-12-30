@@ -1,0 +1,100 @@
+.usage {
+  --usage-blue: var(--blue);
+  --number: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.usage-meta, .usage-meta span, .usage-panel h2, .storage, .meter > div, .usage-explanation, .quota-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.usage-meta {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 14px;
+  margin: -10px 0 24px;
+  flex-wrap: wrap;
+}
+.usage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.usage-panel {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: clamp(20px, 2vw, 32px);
+  border-radius: 14px;
+  --tone: var(--usage-blue);
+  min-width: 0;
+}
+.d1-panel { --tone: light-dark(#6243d7, #b7a2ff); }
+.usage-panel h2 { font-size: 20px; letter-spacing: -.025em; }
+.usage-panel h2 svg {
+  color: var(--tone);
+  width: 38px;
+  height: 38px;
+  padding: 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 9%, var(--surface));
+}
+.storage { gap: clamp(16px, 2vw, 30px); margin: 26px 0 22px; padding-block: 6px 26px; border-bottom: 1px solid var(--line); }
+.storage span { color: var(--body); font-size: 14px; }
+.storage-amount { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-block: 4px; }
+.storage-amount span { color: var(--muted); }
+.storage-amount b { color: var(--number); font-weight: 700; letter-spacing: -.045em; font-size: clamp(24px, 2.1vw, 34px); }
+.storage p, .usage-note, .usage-explanation p, .quota-alert p {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.75;
+}
+.storage-ring {
+  width: clamp(92px, 8vw, 118px);
+  aspect-ratio: 1;
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.storage-ring svg { position: absolute; inset: 0; }
+.storage-ring circle { stroke: color-mix(in srgb, var(--tone) 10%, var(--surface)); stroke-width: 7; fill: none; }
+.storage-ring circle + circle { stroke: var(--tone); stroke-linecap: round; }
+.storage-ring strong { font-size: 16px; letter-spacing: -.03em; color: var(--tone); }
+.meter { margin-top: 22px; font-size: 15px; }
+.meter > div { justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; }
+.meter strong { color: var(--tone); font-size: 16px; }
+.meter small { font-size: 13px; color: var(--muted); margin-left: 10px; }
+.track { position: relative; height: 7px; margin: 10px 0 8px; background: var(--subtle); border-radius: 6px; overflow: hidden; }
+.track::before, .track::after { content: ""; position: absolute; left: 80%; top: 0; bottom: 0; width: 1px; background: var(--muted); opacity: .5; }
+.track::after { left: 95%; }
+.track i { display: block; background: var(--tone); height: 100%; min-width: 2px; border-radius: inherit; }
+.meter-values { font-size: 14px; color: var(--muted); }
+.meter-values b { font-weight: 630; color: var(--number); }
+.workers-panel { display: grid; grid-template-columns: 25% 1fr; margin-top: 22px; align-items: center; }
+.workers-panel .meter { margin: 0; }
+.r2-panel .usage-note { margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--line); }
+.usage-explanation { align-items: start; margin-top: 20px; color: var(--muted); }
+.usage-explanation svg { margin-top: 4px; }
+.usage > .usage-note { margin-bottom: 18px; color: var(--body); }
+.unavailable.meter, .unavailable.storage { --tone: var(--muted); }
+.usage .warn, .quota-alert.warn { --tone: light-dark(#a85305, #f9b66b); }
+.usage .danger, .usage .over, .quota-alert.danger { --tone: light-dark(#c32542, #ff97aa); }
+.admin .quota-alert {
+  gap: 14px;
+  padding: 14px 18px;
+  margin: 0 0 22px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 8%, var(--surface));
+  color: var(--tone);
+}
+.quota-alert p { color: var(--body); }
+@media(max-width: 1100px) {
+  .usage-grid { grid-template-columns: 1fr; }
+  .workers-panel { display: block; }
+  .workers-panel .meter { margin-top: 18px; }
+}
+@media(max-width: 470px) {
+  .storage { margin-top: 18px; gap: 14px; }
+  .storage-ring { width: 83px; }
+  .storage-ring strong { font-size: 14px; }
+  .usage-grid { gap: 14px; }
+  .meter-values { font-size: 13px; }
+  .usage-meta { gap: 3px; }
+  .storage-amount b { font-size: 23px; }
+}

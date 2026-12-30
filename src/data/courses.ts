@@ -12,11 +12,15 @@ export interface Material {
   pages: number;
   views: number;
   downloads: number;
+  likes: number;
   viewOnly: boolean;
   labels?: string[];
+  hasPdf?: boolean;
+  hasPreviews?: boolean;
+  hidden?: boolean;
 }
 
-export type UpdateCount = (id: string, change: { views: number } | { downloads: number }) => void;
+export type UpdateCount = (id: string, change: { views: number } | { downloads: number } | { likes: number }) => void;
 
 export interface Course {
   slug: string;

@@ -1,53 +1,13 @@
-import { readFile, readdir } from "node:fs/promises";
 import { getPlatformProxy } from "wrangler";
-import { catalog } from "./catalog.mjs";
-import { downloadable } from "./access.ts";
+import { migrate, seedCatalog } from "./local-data.mjs";
 
-// No remote bindings or public upload endpoint. Import only the reviewed list.
 const { env: { DB, FILES }, dispose } = await getPlatformProxy({ remoteBindings: false, envFiles: [] });
 try {
-  const schema = await readFile(new URL("schema.sql", import.meta.url), "utf8");
-  await DB.batch(schema.split(";").filter(sql => sql.trim()).map(sql => DB.prepare(sql)));
-  const statements = [DB.prepare("DELETE FROM resources"), DB.prepare("DELETE FROM courses")];
-  let count = 0;
-  for (const [position, course] of catalog.entries()) {
-    statements.push(DB.prepare("INSERT INTO courses (slug, name, position) VALUES (?, ?, ?)")
-      .bind(course.slug, course.name, position));
-    const files = course.files.toSorted((a, b) => (b.order ?? 0) - (a.order ?? 0));
-    for (const [index, file] of files.entries()) {
-      const id = `${course.slug}-${file.id}`;
-      const name = [file.prefix, course.name, file.title].filter(Boolean).join(" ");
-      let bytes = 0;
-      let pages = file.pages;
-      let labels;
-      if (!downloadable(file.type)) {
-        const dir = new URL(`../materials/readonly/${id}/`, import.meta.url);
-        const entries = await readdir(dir);
-        pages = entries.filter(name => /^[1-9]\d*\.webp$/.test(name)).length;
-        if (!pages) throw new Error(`Missing preview pages for ${id}`);
-        if (entries.includes("index.json")) {
-          labels = JSON.parse(await readFile(new URL("index.json", dir), "utf8"));
-          if (labels.length !== pages) throw new Error(`Page index mismatch for ${id}`);
-        }
-        for (let page = 1; page <= pages; page++) {
-          const image = await readFile(new URL(`${page}.webp`, dir));
-          if (image.toString("ascii", 8, 12) !== "WEBP") throw new Error(`Invalid image for ${id}`);
-          await FILES.put(`previews/${id}/${page}.webp`, image, { httpMetadata: { contentType: "image/webp" } });
-          bytes += image.length;
-        }
-      } else {
-        const pdf = await readFile(new URL(`../materials/${id}.pdf`, import.meta.url));
-        await FILES.put(`${id}.pdf`, pdf, { httpMetadata: { contentType: "application/pdf" } });
-        bytes = pdf.length;
-      }
-      statements.push(DB.prepare("INSERT INTO resources (id, course, name, type, subtype, bytes, pages, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(id, course.slug, name, file.type, file.subtype ?? null, bytes, pages, index));
-      if (labels) statements.push(DB.prepare("INSERT INTO page_labels VALUES (?, ?)").bind(id, JSON.stringify(labels)));
-      count++;
-    }
+  await migrate(DB);
+  if (!process.argv.includes("--schema-only")) {
+    const count = await seedCatalog(DB, FILES);
+    console.log(`Imported ${count} new files into local D1 and R2.`);
   }
-  await DB.batch(statements);
-  console.log(`Imported ${catalog.length} courses and ${count} files into local D1 and R2.`);
 } finally {
   await dispose();
 }

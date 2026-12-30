@@ -1,4 +1,4 @@
-const origin = import.meta.env.VITE_API_ORIGIN?.replace(/\/$/, "");
+const origin = document.body.hasAttribute("data-isolated-preview") ? "" : import.meta.env.VITE_API_ORIGIN?.replace(/\/$/, "");
 const local = ["localhost", "127.0.0.1"].includes(location.hostname);
 export const api = origin ? `${origin}/api` : local ? "/api" : "";
 

@@ -1,106 +1,14 @@
-import { projects } from "../src/data/projects";
-import { downloadable } from "./access";
+import { authorize, type AuthEnv } from "./auth";
+import { readContent, saveContent, publicContent } from "./content";
+import { adminResources, courseList, getMaterial } from "./resources";
+import { usage, type UsageEnv } from "./usage";
 
-interface Env {
-  DB: D1Database;
+interface Env extends AuthEnv, UsageEnv {
   FILES: R2Bucket;
 }
 
-interface Resource {
-  id: string;
-  name: string;
-  type: string;
-  subtype: string | null;
-  bytes: number;
-  pages: number;
-  views: number;
-  downloads: number;
-  viewOnly: boolean;
-  labels?: string[];
-}
-
-async function courses(db: D1Database) {
-  const { results } = await db.prepare(`
-    SELECT c.slug, c.name AS courseName, r.id, r.name, r.type, r.subtype, r.bytes, r.pages, p.labels,
-           COALESCE(v.views, 0) AS views, COALESCE(d.downloads, 0) AS downloads
-    FROM courses c JOIN resources r ON r.course = c.slug
-    LEFT JOIN page_labels p ON p.resource_id = r.id
-    LEFT JOIN file_views v ON v.id = r.id
-    LEFT JOIN file_downloads d ON d.id = r.id
-    ORDER BY c.position, c.slug, r.position, r.id
-  `).all<Omit<Resource, "viewOnly" | "labels"> & { slug: string; courseName: string; labels: string | null }>();
-  const list = new Map<string, { slug: string; name: string; files: Resource[] }>();
-  for (const { slug, courseName, labels, ...file } of results) {
-    if (!list.has(slug)) list.set(slug, { slug, name: courseName, files: [] });
-    list.get(slug)!.files.push({
-      ...file, viewOnly: !downloadable(file.type), labels: labels ? JSON.parse(labels) : undefined,
-    });
-  }
-  return Response.json([...list.values()]);
-}
-
-function parseRange(value: string, size: number) {
-  const match = /^bytes=(\d*)-(\d*)$/i.exec(value);
-  if (!match || (!match[1] && !match[2])) return null;
-  const offset = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
-  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
-  return offset <= end ? { offset, length: end - offset + 1 } : null;
-}
-
-async function material(request: Request, env: Env, id: string, download: boolean, page?: string) {
-  const file = await env.DB.prepare("SELECT name, type, bytes, pages FROM resources WHERE id = ?")
-    .bind(id).first<Pick<Resource, "name" | "type" | "bytes" | "pages">>();
-  if (!file) return new Response(null, { status: 404 });
-  if (!downloadable(file.type)) {
-    if (download || !page) return new Response(null, { status: 403 });
-    if (Number(page) > file.pages) return new Response(null, { status: 404 });
-    const key = `previews/${id}/${page}.webp`;
-    const image: { size: number; body?: ReadableStream } | null = request.method === "HEAD"
-      ? await env.FILES.head(key) : await env.FILES.get(key);
-    if (!image) return new Response(null, { status: 404 });
-    return new Response(image.body, { headers: {
-      "Content-Type": "image/webp",
-      "Content-Length": String(image.size),
-      "Content-Disposition": "inline",
-      "X-Robots-Tag": "noindex, noarchive, noimageindex",
-    } });
-  }
-  if (page) return new Response(null, { status: 404 });
-  const value = request.headers.get("Range");
-  const range = value === null ? undefined : parseRange(value, file.bytes);
-  if (range === null) {
-    return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${file.bytes}` } });
-  }
-
-  const key = `${id}.pdf`;
-  const object: { size: number; body?: ReadableStream } | null = request.method === "HEAD"
-    ? await env.FILES.head(key)
-    : await env.FILES.get(key, { range });
-  if (!object) return new Response(null, { status: 404 });
-  if (object.size !== file.bytes) return new Response(null, { status: 503 });
-
-  const filename = encodeURIComponent(`${file.name}.pdf`).replace(/['()*]/g, c => "%" + c.charCodeAt(0).toString(16));
-  const headers = new Headers({
-    "Accept-Ranges": "bytes",
-    "Content-Type": "application/pdf",
-    "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${key}"; filename*=UTF-8''${filename}`,
-    "Content-Length": String(range?.length ?? file.bytes),
-  });
-  if (range) headers.set("Content-Range", `bytes ${range.offset}-${range.offset + range.length - 1}/${file.bytes}`);
-  // A resumed transfer must not count as another download.
-  if (download && request.method === "GET" && !range?.offset) {
-    const count = await env.DB.prepare(`
-      INSERT INTO file_downloads (id, downloads) VALUES (?, 1)
-      ON CONFLICT(id) DO UPDATE SET downloads = downloads + 1
-      RETURNING downloads
-    `).bind(id).first<number>("downloads").catch(() => null);
-    if (count !== null) headers.set("X-Downloads", String(count));
-  }
-  return new Response(object.body, { status: range ? 206 : 200, headers });
-}
-
 async function releaseDownloads(db: D1Database) {
-  const current = projects.find(project => project.slug === "fiverealms")?.release;
+  const current = (await readContent(db)).projects.find(project => project.slug === "fiverealms")?.release;
   const asset = current?.packages.find(pkg => pkg.platform === "Windows")?.file;
   if (!current || !asset) return;
   const cached = await db.prepare(`
@@ -129,6 +37,33 @@ async function releaseDownloads(db: D1Database) {
   return count;
 }
 
+async function admin(request: Request, env: Env, path: string) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: {
+      "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, X-Admin-Request",
+    } });
+  }
+  const response = await authorize(request, env, path);
+  if (response) return response;
+  if (path === "/usage" && request.method === "GET") return Response.json(await usage(env));
+  if (path === "/dashboard" && request.method === "GET") {
+    const [courses, content, metrics, downloads] = await Promise.all([
+      courseList(env.DB, true), readContent(env.DB),
+      env.DB.prepare("SELECT slug, views, likes FROM metrics").all<{ slug: string; views: number; likes: number }>(),
+      releaseDownloads(env.DB).catch(() => undefined),
+    ]);
+    const counts = new Map(metrics.results.map(m => [m.slug, m]));
+    const projects = content.projects.map(p => ({
+      slug: p.slug, name: p.name, views: counts.get(p.slug)?.views ?? 0, likes: counts.get(p.slug)?.likes ?? 0,
+      downloads: p.slug === "fiverealms" ? downloads ?? null : null,
+    }));
+    return Response.json({ siteViews: counts.get("site")?.views ?? 0, projects, courses, content });
+  }
+  if (path === "/content" && request.method === "PUT") return saveContent(request, env.DB);
+  return adminResources(request, env, path);
+}
+
 async function route(request: Request, env: Env) {
   const { pathname, searchParams } = new URL(request.url);
   const { method } = request;
@@ -138,11 +73,21 @@ async function route(request: Request, env: Env) {
       "Access-Control-Allow-Headers": "Content-Type, Range",
     } });
   }
-  if (pathname === "/api/courses" && method === "GET") return courses(env.DB);
+  if (pathname === "/api/courses" && method === "GET") return Response.json(await courseList(env.DB));
+  if (pathname.startsWith("/api/content/") && method === "GET") return publicContent(env.DB, pathname.slice(12));
+  const like = /^\/api\/files\/([\w-]+)\/like$/.exec(pathname);
+  if (like && method === "POST") {
+    const row = await env.DB.prepare(`
+      INSERT INTO file_likes (id, likes) SELECT id, 1 FROM visible_resources WHERE id = ?
+      ON CONFLICT(id) DO UPDATE SET likes = likes + 1
+      RETURNING likes
+    `).bind(like[1]).first<{ likes: number }>();
+    return row ? Response.json(row) : new Response(null, { status: 404 });
+  }
   const visit = /^\/api\/files\/([\w-]+)\/view$/.exec(pathname);
   if (visit && method === "POST") {
     const row = await env.DB.prepare(`
-      INSERT INTO file_views (id, views) SELECT id, 1 FROM resources WHERE id = ?
+      INSERT INTO file_views (id, views) SELECT id, 1 FROM visible_resources WHERE id = ?
       ON CONFLICT(id) DO UPDATE SET views = views + 1
       RETURNING views
     `).bind(visit[1]).first<{ views: number }>();
@@ -150,7 +95,7 @@ async function route(request: Request, env: Env) {
   }
   const file = /^\/api\/files\/([\w-]+)(?:\/pages\/([1-9]\d*))?$/.exec(pathname);
   if (file && (method === "GET" || method === "HEAD")) {
-    return material(request, env, file[1], searchParams.get("download") === "1", file[2]);
+    return getMaterial(request, env, file[1], searchParams.get("download") === "1", file[2]);
   }
 
   const metric = /^\/api\/(visit|like)\/(site|fiverealms|wildgrid)$/.exec(pathname);
@@ -173,6 +118,21 @@ async function route(request: Request, env: Env) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
+    const path = new URL(request.url).pathname;
+    if (path.startsWith("/api/admin/")) {
+      if (origin && origin !== env.ADMIN_ORIGIN) return new Response(null, { status: 403 });
+      const result = await admin(request, env, path.slice("/api/admin".length))
+        .catch(() => Response.json({ error: "管理服务暂时不可用。" }, { status: 503 }));
+      if (origin) {
+        result.headers.set("Access-Control-Allow-Origin", origin);
+        result.headers.set("Access-Control-Allow-Credentials", "true");
+      }
+      result.headers.set("Vary", "Origin");
+      result.headers.set("Cache-Control", "no-store");
+      result.headers.set("X-Content-Type-Options", "nosniff");
+      result.headers.set("Referrer-Policy", "no-referrer");
+      return result;
+    }
     if (origin && origin !== "https://blog.lelexia.ccwu.cc" && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
       return new Response(null, { status: 403 });
     }

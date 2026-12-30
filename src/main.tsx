@@ -5,7 +5,7 @@ import App from "./App";
 import { api, request } from "./api";
 import "./styles.css";
 
-if (api) void request("/visit/site", "POST").catch(() => {});
+if (api && !location.hash.startsWith("#/admin")) void request("/visit/site", "POST").catch(() => {});
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

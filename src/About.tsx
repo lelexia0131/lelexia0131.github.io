@@ -1,4 +1,6 @@
 import { Footer, Title } from "./Shared";
+import { profile, validProfile } from "./data/content";
+import { useContent } from "./data/useContent";
 import "./about.css";
 
 function GoBoard() {
@@ -37,13 +39,14 @@ function GoBoard() {
 }
 
 export default function About() {
+  const { about } = useContent("profile", profile, validProfile);
   return <>
     <Title name="关于" />
     <article className="shell content about">
       <div>
         <h1 className="page-title">关于我</h1>
         <p>你好，我是 Lelexia。</p>
-        <p>一个热衷于钻研数学与计算机难题的人，<br />一个喜欢开发独立游戏的创作者，<br />一个正在努力学习的学生。</p>
+        <p style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{about}</p>
         <h2>关于本站</h2>
         <p>这里展示我做的游戏，也分享我整理的课程资料。历年试卷、模拟试卷和复习资料可下载，供个人学习使用。</p>
         <h3>版权与使用说明</h3>

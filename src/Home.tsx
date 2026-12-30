@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Pause, Play } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Footer, Title } from "./Shared";
+import { profile, validProfile } from "./data/content";
+import { useContent } from "./data/useContent";
 import { drawKnot } from "./knot";
 import "./home.css";
 
 export default function Home() {
+  const { home } = useContent("profile", profile, validProfile);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [paused, setPaused] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const pose = useRef({ time: 0, x: 0, y: 0 });
@@ -24,7 +27,7 @@ export default function Home() {
       <div className="intro">
         <p className="greeting">你好，我是</p>
         <h1>Lelexia</h1>
-        <p className="blurb">一名正在努力学习的学生。<br />喜欢钻研数学与计算机难题，<br />也喜欢开发独立游戏。</p>
+        <p className="blurb" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{home}</p>
         <Link to="/about" className="button">关于我 <ArrowRight size={19} /></Link>
       </div>
       <div className="sculpture">
