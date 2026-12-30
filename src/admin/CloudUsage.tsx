@@ -105,7 +105,7 @@ export default function CloudUsage({ data }: { data: CloudData }) {
   return <div className="usage">
     <div className="usage-meta">
       <span><Cloud size={17} />{data.snapshot ? "Cloudflare 只读快照" : "Cloudflare 账户用量"}</span>
-      <time dateTime={data.checkedAt}>更新于 {date.toLocaleString("zh-CN", { hour12: false })}</time>
+      <time dateTime={data.checkedAt}>更新于 {date.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false })}（北京时间）</time>
     </div>
     <QuotaAlert data={data} />
     {!data.configured ? <p className="usage-note">尚未配置 Cloudflare 分析凭据，无法读取用量。</p>

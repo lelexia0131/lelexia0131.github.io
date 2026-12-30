@@ -3,7 +3,7 @@ import { catalog } from "./catalog.mjs";
 import { downloadable } from "./access.ts";
 
 export async function migrate(DB) {
-  for (const file of ["schema", "resources", "content", "auth"]) {
+  for (const file of ["schema", "resources", "content", "auth", "messages", "announcements"]) {
     const sql = await readFile(new URL(file + ".sql", import.meta.url), "utf8");
     await DB.batch(sql.split(";").filter(s => s.trim()).map(s => DB.prepare(s)));
   }

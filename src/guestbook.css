@@ -1,0 +1,126 @@
+.guestbook { max-width: 960px; overflow-wrap: anywhere; }
+.guestbook button:disabled { cursor: default; }
+.guestbook [role="alert"] { color: light-dark(#b22f3e, #ffacb5); }
+.gb-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32%;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 32px;
+}
+.gb-heading h1 { margin: 0; align-self: end; }
+.gb-heading p { align-self: start; font-size: clamp(16px, 1.25vw, 18px); }
+.gb-flight { grid-area: 1 / 2 / 3; position: relative; isolation: isolate; color: var(--blue); }
+.gb-flight::before {
+  content: "";
+  position: absolute;
+  inset: -14% 0;
+  z-index: -1;
+  background: radial-gradient(var(--dots) 1px, transparent 1.3px) center / 16px 16px;
+  mask-image: radial-gradient(ellipse, #0009 30%, transparent 74%);
+}
+.gb-prompt { margin-bottom: 22px; border-left: 2px solid var(--blue); padding-left: 14px; }
+.gb-composer {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 22px 26px 18px;
+}
+.gb-top, .gb-name, .gb-preview, .gb-info, .gb-actions, .gb-actions label, .gb-toolbar, .gb-entry header,
+.gb-pin, .gb-like, .gb-like button, .gb-more, .gb-pages { display: flex; align-items: center; gap: 8px; }
+.gb-top, .gb-info, .gb-toolbar { justify-content: space-between; }
+.gb-name {
+  min-width: 0;
+  width: 260px;
+  min-height: 42px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.gb-name input { width: 100%; min-width: 0; border: 0; outline: none; background: none; color: var(--text); }
+.gb-name:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px var(--wash); }
+.gb-preview { flex: none; color: var(--body); font-size: 15px; min-height: 42px; padding-inline: 8px; }
+.gb-preview:hover, .gb-preview[aria-pressed=true], .gb-check button, .gb-state button, .gb-more { color: var(--blue); }
+.gb-composer textarea, .gb-draft { display: block; margin-block: 18px 10px; min-height: 5.4em; }
+.gb-composer textarea {
+  color: var(--text);
+  font: inherit;
+  line-height: 1.8;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  resize: vertical;
+}
+.gb-composer textarea:focus-visible { border-radius: 5px; outline: 2px solid var(--blue); outline-offset: 6px; }
+.gb-composer ::placeholder, .gb-info, .gb-privacy, .gb-shortcut, .gb-state { color: var(--muted); }
+.gb-info, .gb-shortcut, .gb-composer > p { font-size: 14px; }
+.gb-info { font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.gb-actions { border-top: 1px solid var(--subtle); margin-top: 14px; padding-top: 16px; gap: 18px; }
+.gb-actions label { margin-right: auto; font-size: 15px; color: var(--body); min-height: 42px; cursor: pointer; }
+.gb-actions input { width: 17px; height: 17px; margin: 0; accent-color: var(--blue); cursor: pointer; }
+.gb-actions .button { min-height: 44px; padding-inline: 20px; gap: 11px; font-size: 15px; }
+.gb-actions .button:disabled { background: var(--text); opacity: .72; }
+.gb-composer > p { margin-top: 12px; }
+.gb-composer [role="status"] { color: var(--blue); }
+.gb-check { min-height: 65px; margin-top: 14px; }
+.gb-feed { margin-top: 46px; scroll-margin-top: 22px; }
+.gb-feed [aria-busy=true] { opacity: .6; }
+.gb-toolbar { border-bottom: 1px solid var(--line); padding-bottom: 12px; flex-wrap: wrap; }
+.gb-toolbar h2 { font-size: 24px; }
+.gb-toolbar h2 span { font-size: 18px; font-weight: 550; color: var(--muted); margin-left: 4px; }
+.gb-toolbar button { padding-inline: 14px; border-radius: 8px; min-height: 42px; color: var(--muted); font-size: 15px; }
+.gb-toolbar button:hover { background: var(--subtle); }
+.gb-toolbar button[aria-pressed=true] { background: var(--wash); color: var(--blue); font-weight: 630; }
+.gb-entry {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 16px;
+  padding: 24px 0 28px;
+  border-bottom: 1px solid var(--line);
+}
+.gb-entry header { gap: 5px 12px; flex-wrap: wrap; }
+.gb-entry header h3 { font-size: 17px; letter-spacing: 0; }
+.gb-entry time, .gb-like { font-size: 14px; color: var(--muted); }
+.gb-entry button:hover time, .gb-entry button[aria-pressed=true] time { color: var(--blue); }
+.gb-pin, .gb-reply header span { color: var(--blue); font-size: 14px; font-weight: 560; gap: 4px; }
+.gb-like { margin-left: auto; }
+.gb-like button { min-height: 42px; padding: 0 7px; gap: 6px; }
+.gb-like button[aria-pressed=true], .gb-like button:hover { color: var(--blue); }
+.gb-body { grid-column: 2; }
+.gb-more { min-height: 40px; gap: 4px; font-size: 15px; }
+.gb-reply { background: var(--surface); padding: 16px 20px; border-radius: 0 10px 10px 0; border-left: 3px solid var(--dots); margin-top: 16px; }
+.gb-reply header { margin-bottom: 8px; column-gap: 8px; }
+.gb-reply time { margin-left: 6px; }
+.gb-pages { justify-content: center; gap: 18px; margin-top: 28px; color: var(--body); font-variant-numeric: tabular-nums; }
+.gb-pages button:disabled { opacity: .5; }
+.gb-state { padding-block: 8svh; display: grid; justify-items: center; gap: 12px; }
+
+@media (max-width: 760px) {
+  .gb-heading { grid-template-columns: minmax(0, 1fr) 27%; }
+}
+@media (max-width: 680px) {
+  .gb-heading { grid-template-columns: 1fr min(31vw, 150px); margin-bottom: 22px; gap: 10px 0; }
+  .gb-heading h1 { align-self: center; }
+  .gb-heading p { grid-column: 1 / -1; line-height: 1.75; }
+  .gb-flight { grid-row: 1; }
+  .gb-composer { padding: 16px; }
+  .gb-preview { padding-inline: 4px; }
+  .gb-shortcut { display: none; }
+  .gb-actions { gap: 8px; padding-top: 12px; }
+  .gb-actions .button { padding-inline: 15px; gap: 8px; }
+  .gb-feed { margin-top: 34px; }
+  .gb-toolbar h2 { font-size: 21px; }
+  .gb-toolbar button { padding-inline: 10px; font-size: 14px; }
+  .gb-entry { grid-template-columns: 40px minmax(0, 1fr); padding-block: 20px; gap: 12px; }
+  .gb-entry header { gap: 4px 8px; }
+  .gb-body { grid-column: 1 / -1; }
+  .gb-reply { padding: 14px; }
+  .gb-like button { padding: 0; }
+}
+@media (max-width: 360px) {
+  .gb-actions .button svg { display: none; }
+}

@@ -1,18 +1,25 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, ChartNoAxesColumn, Cloud, FolderOpen, LogOut, RefreshCw, ShieldCheck, SquarePen } from "lucide-react";
+import {
+  ArrowLeft, ArrowRight, ArrowUpRight, ChartNoAxesColumn, Cloud, FolderOpen,
+  LogOut, Megaphone, MessageSquare, RefreshCw, ShieldCheck, SquarePen,
+} from "lucide-react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { api } from "../api";
 import { Title } from "../Shared";
 import type { Course } from "../data/courses";
 import type { SiteContent } from "../data/content";
+import type { MessageStats } from "../data/community";
 import { adminRequest } from "./client";
 import ResourceManager from "./ResourceManager";
 import ContentEditor from "./ContentEditor";
+import Messages from "./Messages";
+import Announcements from "./Announcements";
 import CloudUsage, { QuotaAlert, type CloudData } from "./CloudUsage";
 import "./admin.css";
 
 interface Dashboard {
   siteViews: number;
+  messages?: MessageStats;
   courses: Course[];
   content: SiteContent;
   projects: { slug: string; name: string; views: number; downloads: number | null; likes: number }[];
@@ -22,25 +29,31 @@ const sections = [
   { path: "/admin", title: "数据概览", Icon: ChartNoAxesColumn },
   { path: "/admin/resources", title: "课程资料", Icon: FolderOpen },
   { path: "/admin/content", title: "个人与作品", Icon: SquarePen },
+  { path: "/admin/messages", title: "留言管理", Icon: MessageSquare, community: true },
+  { path: "/admin/announcements", title: "公告管理", Icon: Megaphone, community: true },
   { path: "/admin/cloudflare", title: "Cloudflare 用量", Icon: Cloud },
 ];
 const preview = document.body.hasAttribute("data-isolated-preview");
 
 function Overview({ data }: { data: Dashboard }) {
   const files = data.courses.flatMap(course => course.files);
-  const numbers = [
+  const groups: [string, number][][] = [[
     ["全站访问量", data.siteViews],
     ["资料浏览量", files.reduce((sum, item) => sum + item.views, 0)],
     ["资料下载量", files.reduce((sum, item) => sum + item.downloads, 0)],
     ["资料点赞量", files.reduce((sum, item) => sum + item.likes, 0)],
-  ] as const;
+  ]];
+  if (data.messages) {
+    const { total, today, unread, pending } = data.messages;
+    groups.push([["留言总数", total], ["今日新增留言", today], ["未读留言", unread], ["待审核留言", pending]]);
+  }
   const popular = files.filter(item => item.views > 0)
     .sort((a, b) => b.views - a.views || b.likes - a.likes).slice(0, 5);
 
   return <>
-    <dl className="summary-counts">{numbers.map(([label, value]) =>
-      <div key={label}><dt>{label}</dt><dd>{value.toLocaleString()}</dd></div>)}
-    </dl>
+    {groups.map(group => <dl key={group[0][0]} className="summary-counts">
+      {group.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value.toLocaleString()}</dd></div>)}
+    </dl>)}
     <section className="stats-section">
       <h2>作品统计</h2>
       <table>
@@ -100,7 +113,12 @@ export default function Admin({ theme }: { theme: ReactNode }) {
   const [status, setStatus] = useState<"checking" | "guest" | "unavailable" | "ready">("checking");
   const [error, setError] = useState(search.includes("login=failed") ? "登录未完成，请确认使用站主账号后重试。" : "");
   const [busy, setBusy] = useState(false);
-  const section = sections.find(x => x.path === pathname) ?? sections[0];
+  const [refreshKey, setRefreshKey] = useState(0);
+  const available = sections.filter(item => !item.community || dashboard?.messages);
+  const section = available.find(x => x.path === pathname) ?? sections[0];
+  const updateStats = useCallback((messages: MessageStats) => {
+    setDashboard(current => current && { ...current, messages });
+  }, []);
 
   const refresh = useCallback(async () => {
     const data = await adminRequest<Dashboard>("/dashboard");
@@ -157,7 +175,8 @@ export default function Admin({ theme }: { theme: ReactNode }) {
         setStatus("guest");
         setError("");
       } else if (section === sections[0]) await Promise.all([refresh(), loadUsage()]);
-      else if (section === sections[3]) await loadUsage();
+      else if (section.path === "/admin/cloudflare") await loadUsage();
+      else if (section.community) setRefreshKey(n => n + 1);
       else await refresh();
     } catch {
       setError(logout ? "未能退出，请重试。" : "未能刷新数据，请稍后重试。");
@@ -172,8 +191,12 @@ export default function Admin({ theme }: { theme: ReactNode }) {
         <aside>
           <Link to="/admin" className="brand"><img src="/favicon.svg?v=7f7a8734" alt="" width="33" height="33" />Lelexia</Link>
           <nav aria-label="后台导航">
-            {sections.map(({ path, title, Icon }) => <NavLink key={path} to={path} end>
+            {available.map(({ path, title, Icon }) => <NavLink key={path} to={path} end>
               <Icon size={19} />{title}
+              {path === "/admin/messages" && dashboard.messages && dashboard.messages.unread > 0 &&
+                <span className="admin-unread" aria-label={dashboard.messages.unread + " 条未读"}>
+                  {dashboard.messages.unread > 99 ? "99+" : dashboard.messages.unread}
+                </span>}
             </NavLink>)}
           </nav>
           <div className="admin-links">
@@ -197,7 +220,9 @@ export default function Admin({ theme }: { theme: ReactNode }) {
           {section === sections[0] && <Overview data={dashboard} />}
           {section === sections[1] && <ResourceManager courses={dashboard.courses} onRefresh={refresh} />}
           {section === sections[2] && <ContentEditor content={dashboard.content} onRefresh={refresh} />}
-          {section === sections[3] && <>
+          {section.path === "/admin/messages" && <Messages refreshKey={refreshKey} onStats={updateStats} />}
+          {section.path === "/admin/announcements" && <Announcements refreshKey={refreshKey} />}
+          {section.path === "/admin/cloudflare" && <>
             {usageError && <p role="alert">无法更新用量，请稍后重试。</p>}
             {usage ? <CloudUsage data={usage} /> : !usageError && <p role="status">正在读取用量…</p>}
           </>}

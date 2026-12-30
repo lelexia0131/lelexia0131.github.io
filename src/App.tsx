@@ -2,14 +2,16 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Menu, Monitor, Moon, Sun, X } from "lucide-react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import Home from "./Home";
+import AnnouncementCenter from "./AnnouncementCenter";
 import { NotFound } from "./Shared";
 
 const Works = lazy(() => import("./Works"));
 const Resources = lazy(() => import("./Resources"));
+const Guestbook = lazy(() => import("./Guestbook"));
 const About = lazy(() => import("./About"));
 const Admin = lazy(() => import("./admin/Admin"));
 
-const links = [["/", "首页"], ["/works", "作品"], ["/resources", "资源"], ["/about", "关于"]];
+const links = [["/", "首页"], ["/works", "作品"], ["/resources", "资源"], ["/guestbook", "留言板"], ["/about", "关于"]];
 const themes = [
   { id: "light", name: "浅色模式", Icon: Sun },
   { id: "dark", name: "深色模式", Icon: Moon },
@@ -46,6 +48,7 @@ function ThemeSwitch() {
 
 function Header() {
   const [open, setOpen] = useState(false);
+  const [community, setCommunity] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
@@ -77,13 +80,14 @@ function Header() {
       <Link className="brand" to="/" onClick={() => setOpen(false)}>
         <img src="/favicon.svg?v=7f7a8734" alt="" width="35" height="35" />Lelexia
       </Link>
+      <AnnouncementCenter onOpen={() => setOpen(false)} onAvailable={setCommunity} />
       <ThemeSwitch />
       <button ref={menu} className="menu icon" aria-expanded={open} aria-controls="nav"
         aria-label={open ? "关闭导航" : "打开导航"} onClick={() => setOpen(!open)}>
         {open ? <X /> : <Menu />}
       </button>
       <nav aria-label="主导航" id="nav" className={open ? "open" : ""}>
-        {links.map(([to, label]) => <NavLink key={to} to={to} end={to === "/"}
+        {links.map(([to, label]) => (community || to !== "/guestbook") && <NavLink key={to} to={to} end={to === "/"}
           onClick={() => setOpen(false)}>{label}</NavLink>)}
       </nav>
     </div>
@@ -127,6 +131,7 @@ export default function App() {
             <Route index element={<Home />} />
             <Route path="works/:slug?" element={<Works />} />
             <Route path="resources/:slug?" element={<Resources />} />
+            <Route path="guestbook" element={<Guestbook />} />
             <Route path="articles/*" element={<Navigate to="/resources" replace />} />
             <Route path="about" element={<About />} />
             <Route path="*" element={<NotFound />} />

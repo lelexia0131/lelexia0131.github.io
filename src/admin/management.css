@@ -1,0 +1,108 @@
+.management-list[aria-busy=true] button, .management-filters button[aria-disabled=true] { cursor: wait; }
+.management-dialog :is(input, textarea)::placeholder { color: var(--muted); }
+.management-filters .management-dates {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: normal;
+}
+.management-dates input[type=date] { font-size: 14px; padding: 7px 10px; }
+.management-checks, .management-actions, .management-actions button, .message-record header, .message-record header span,
+.announcement-preview > div:first-child, .announcement-preview > a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.management-checks, .management-actions, .message-record header { flex-wrap: wrap; gap: 6px 18px; }
+.management-actions button, .management-action { min-height: 36px; font-weight: 520; }
+.management-action, .management-actions button:hover:enabled, .announcement-name:hover { color: var(--blue); }
+.management-actions button.rm-error:hover { color: light-dark(#9d1c30, #ffbfc8); }
+.management-tag { padding: 2px 7px; background: var(--wash); color: var(--blue); border-radius: 5px; }
+.management-row, .message-tools { padding: 18px 22px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.message-tools { background: var(--paper); padding-block: 8px; }
+.message-tools label { margin-right: auto; }
+.message-record:has(input:checked) { background: color-mix(in srgb, var(--wash) 40%, var(--surface)); }
+.message-record header { gap: 6px 14px; }
+.message-record header strong { color: var(--text); font-size: 16px; font-weight: 650; }
+.message-record header input { margin-top: 4px; }
+.message-record time, .message-meta { color: var(--muted); }
+.message-record header .message-meta { gap: 14px; margin-left: auto; }
+.message-content, .message-record .management-actions { margin: 10px 0 0 25px; }
+.message-content { font-size: 15px; }
+.message-content .management-action { font-size: 14px; }
+.message-reply { background: var(--paper); margin-top: 14px; border-left: 2px solid var(--dots); padding: 10px 16px; }
+.message-reply > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; color: var(--blue); }
+.message-reply .markdown { margin-top: 4px; }
+.message-original { max-height: 24dvh; overflow: auto; }
+.message-record .management-actions { column-gap: 22px; }
+.message-record .management-actions button:last-child { margin-left: auto; }
+.rm-field textarea {
+  width: 100%;
+  min-width: 0;
+  border-radius: 8px;
+  padding: 10px 13px;
+  font: 450 16px/1.65 Manrope, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  resize: vertical;
+}
+.rm-list .announcement-table tr > :nth-child(2) { width: 96px; }
+.rm-list .announcement-table tr > :nth-child(3) { width: 222px; }
+.rm-list .announcement-table tr > :last-child { text-align: right; width: 292px; padding-right: 20px; }
+.announcement-table .management-actions { justify-content: flex-end; }
+.announcement-name { text-align: left; font-size: 16px; color: var(--text); font-weight: 620; overflow-wrap: anywhere; }
+.announcement-table td:first-child div, .announcement-table td:nth-child(3) div { margin-top: 5px; color: var(--muted); }
+.announcement-table .management-tag { margin-right: 8px; }
+.announcement-editor { width: min(900px, 100% - 28px); font-size: 14px; }
+.announcement-layout, .announcement-layout > div:first-child { display: grid; gap: 14px; }
+.announcement-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; }
+.announcement-layout > div:first-child { grid-template-columns: minmax(0, 1fr); }
+.announcement-layout .rm-hint { text-align: right; margin-top: -10px; }
+.announcement-layout .announcement-preview { max-height: 470px; overflow: auto; }
+.announcement-time { align-items: start; }
+.announcement-time > div { flex: 1; }
+.announcement-preview { padding: 18px; border-radius: 10px; background: var(--paper); }
+.announcement-preview > div:first-child, .announcement-preview > a { color: var(--blue); font-size: 14px; }
+.announcement-preview h3 { font-size: 21px; margin-block: 14px; }
+.announcement-preview > a { margin-top: 16px; width: fit-content; }
+.announcement-preview > .rm-hint { margin-top: 0; text-align: left; }
+@container (max-width: 970px) {
+  .rm-tools.management-filters { display: grid; grid-template-columns: minmax(0, 1fr) 140px 140px; gap: 10px; }
+  .management-filters select { max-width: none; }
+  .management-filters .rm-search:not(:has(~ select + select)) { grid-column: 1 / 3; }
+  .management-dates { grid-column: 1 / 3; }
+}
+@container (max-width: 880px) {
+  .rm-list .announcement-table tr { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+  .rm-list .announcement-table tr > td:nth-child(n) { width: auto; grid-column: 1 / -1; grid-row: auto; padding: 0; }
+  .rm-list .announcement-table tr > td:first-child { grid-area: 1 / 1; }
+  .rm-list .announcement-table tr > td:nth-child(2) { grid-area: 1 / 2; }
+  .announcement-table td:nth-child(3) div { display: inline; margin-left: 8px; }
+  .announcement-table .management-actions { justify-content: flex-start; }
+}
+@container (max-width: 600px) {
+  .rm-tools.management-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .management-filters .rm-search { grid-column: 1 / -1; }
+  .management-filters .rm-search ~ select { grid-column: auto; }
+  .management-filters .rm-search ~ select + select ~ button { grid-column: 1 / -1; }
+  .management-dates { grid-area: 3 / 1 / auto / -1; }
+  .management-dates input[type=date] { padding-inline: 5px; }
+  .management-row, .message-tools { padding-inline: 14px; }
+  .message-tools:has(input:checked) label { flex-basis: 100%; }
+  .message-tools:has(input:checked) { justify-content: space-between; column-gap: 6px; }
+  .message-content, .message-record .management-actions { margin-inline: 0; }
+  .message-record .management-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .message-record .management-actions:has(button:nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .message-record .management-action svg { display: none; }
+  .message-record .management-actions button:last-child { grid-column: -2; }
+  .message-record header .message-meta, .message-record .management-actions button:last-child { margin-left: 0; }
+}
+@media (max-width: 760px) {
+  .announcement-layout { grid-template-columns: minmax(0, 1fr); }
+  .announcement-layout .announcement-preview { max-height: 260px; }
+  .announcement-time { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .announcement-editor footer { flex-wrap: wrap; }
+  .announcement-editor footer .rm-button, .announcement-editor .rm-field select { padding-inline: 6px; }
+}

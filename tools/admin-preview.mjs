@@ -53,7 +53,7 @@ const db = await mf.getD1Database("DB");
 await migrate(db);
 if (existsSync("materials/readonly")) await seedCatalog(db, await mf.getR2Bucket("FILES"));
 
-const types = { js: "text/javascript", mjs: "text/javascript", html: "text/html", css: "text/css", woff2: "font/woff2", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg" };
+const types = { js: "text/javascript", mjs: "text/javascript", html: "text/html", css: "text/css", woff2: "font/woff2", svg: "image/svg+xml", ico: "image/x-icon", png: "image/png", jpg: "image/jpeg" };
 const server = createServer(async (req, res) => {
   const send = (status, body, headers = {}) => {
     res.writeHead(status, { "Cache-Control": "no-store", "X-Frame-Options": "DENY", ...headers });
@@ -93,7 +93,7 @@ const server = createServer(async (req, res) => {
       return send(response.status, Buffer.from(await response.arrayBuffer()), headers);
     }
     const path = url.pathname === "/" ? "/index.html" : url.pathname;
-    if (!/^\/(index\.html|favicon\.svg|(?:assets|games|score-radar|pdfjs)\/[a-zA-Z0-9_.\/-]+)$/.test(path) || path.includes("..")) return send(404);
+    if (!/^\/(index\.html|favicon\.(?:svg|ico)|(?:assets|games|score-radar|pdfjs)\/[a-zA-Z0-9_.\/-]+)$/.test(path) || path.includes("..")) return send(404);
     let data = readFileSync("dist" + path);
     if (path === "/index.html") data = data.toString().replace("<body>", '<body data-isolated-preview>');
     return send(200, data, { "Content-Type": types[path.split(".").pop()] || "application/octet-stream" });

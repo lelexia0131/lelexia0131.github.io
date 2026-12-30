@@ -1,0 +1,13 @@
+.markdown { min-width: 0; overflow-wrap: anywhere; color: var(--body); line-height: 1.8; }
+.markdown :is(p, blockquote, ul, ol, pre, h3) { margin: 0; color: inherit; line-height: inherit; }
+.markdown :is(p, li) { white-space: pre-line; }
+.markdown :is(ul, ol) { padding-left: min(1.6em, 9%); }
+.markdown :is(strong, h3) { font-weight: 660; color: var(--text); }
+.markdown h3 { font-size: 1.08em; }
+.markdown a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+.markdown blockquote { border-left: 3px solid var(--dots); padding-left: min(1em, 6%); }
+.markdown :is(pre, code) { border-radius: 5px; background: var(--subtle); }
+.markdown code { padding: .1em .3em; font-size: .94em; }
+.markdown pre { padding: .8em 1em; white-space: pre-wrap; line-height: 1.55; }
+.markdown pre code { padding: 0; }
+.markdown > * + *, .markdown blockquote > * + * { margin-top: .6em; }

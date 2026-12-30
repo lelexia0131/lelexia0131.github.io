@@ -1,9 +1,11 @@
 import { authorize, type AuthEnv } from "./auth";
+import { adminAnnouncements, publicAnnouncements } from "./announcements";
+import { adminMessages, messageStats, publicMessages, type MessageEnv } from "./messages";
 import { readContent, saveContent, publicContent } from "./content";
 import { adminResources, courseList, getMaterial } from "./resources";
 import { usage, type UsageEnv } from "./usage";
 
-interface Env extends AuthEnv, UsageEnv {
+interface Env extends AuthEnv, UsageEnv, MessageEnv {
   FILES: R2Bucket;
 }
 
@@ -46,32 +48,44 @@ async function admin(request: Request, env: Env, path: string) {
   }
   const response = await authorize(request, env, path);
   if (response) return response;
+  if (path.startsWith("/announcements")) return adminAnnouncements(request, env.DB, path);
+  if (path.startsWith("/messages") || path === "/guestbook/settings") return adminMessages(request, env, path);
   if (path === "/usage" && request.method === "GET") return Response.json(await usage(env));
   if (path === "/dashboard" && request.method === "GET") {
-    const [courses, content, metrics, downloads] = await Promise.all([
+    const [courses, content, metrics, downloads, messages] = await Promise.all([
       courseList(env.DB, true), readContent(env.DB),
       env.DB.prepare("SELECT slug, views, likes FROM metrics").all<{ slug: string; views: number; likes: number }>(),
       releaseDownloads(env.DB).catch(() => undefined),
+      messageStats(env.DB),
     ]);
     const counts = new Map(metrics.results.map(m => [m.slug, m]));
     const projects = content.projects.map(p => ({
       slug: p.slug, name: p.name, views: counts.get(p.slug)?.views ?? 0, likes: counts.get(p.slug)?.likes ?? 0,
       downloads: p.slug === "fiverealms" ? downloads ?? null : null,
     }));
-    return Response.json({ siteViews: counts.get("site")?.views ?? 0, projects, courses, content });
+    return Response.json({ siteViews: counts.get("site")?.views ?? 0, projects, courses, content, messages });
   }
   if (path === "/content" && request.method === "PUT") return saveContent(request, env.DB);
   return adminResources(request, env, path);
 }
 
 async function route(request: Request, env: Env) {
-  const { pathname, searchParams } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname, searchParams } = url;
   const { method } = request;
   if (method === "OPTIONS") {
     return new Response(null, { status: 204, headers: {
       "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Range",
     } });
+  }
+  if (pathname.startsWith("/api/announcements") && method === "GET") return publicAnnouncements(env.DB, url);
+  if (pathname.startsWith("/api/messages") || pathname === "/api/guestbook/settings") {
+    const origin = request.headers.get("Origin");
+    if (method === "POST" && (!origin || (env.ADMIN_ORIGIN && origin !== env.ADMIN_ORIGIN))) {
+      return new Response(null, { status: 403 });
+    }
+    return publicMessages(request, env, pathname.slice(4));
   }
   if (pathname === "/api/courses" && method === "GET") return Response.json(await courseList(env.DB));
   if (pathname.startsWith("/api/content/") && method === "GET") return publicContent(env.DB, pathname.slice(12));
@@ -122,7 +136,7 @@ export default {
     if (path.startsWith("/api/admin/")) {
       if (origin && origin !== env.ADMIN_ORIGIN) return new Response(null, { status: 403 });
       const result = await admin(request, env, path.slice("/api/admin".length))
-        .catch(() => Response.json({ error: "管理服务暂时不可用。" }, { status: 503 }));
+        .catch(reason => reason instanceof Response ? reason : Response.json({ error: "管理服务暂时不可用。" }, { status: 503 }));
       if (origin) {
         result.headers.set("Access-Control-Allow-Origin", origin);
         result.headers.set("Access-Control-Allow-Credentials", "true");
@@ -133,10 +147,11 @@ export default {
       result.headers.set("Referrer-Policy", "no-referrer");
       return result;
     }
-    if (origin && origin !== "https://blog.lelexia.ccwu.cc" && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    if (origin && origin !== env.ADMIN_ORIGIN && origin !== "https://blog.lelexia.ccwu.cc"
+      && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
       return new Response(null, { status: 403 });
     }
-    const response = await route(request, env).catch(() => new Response(null, { status: 503 }));
+    const response = await route(request, env).catch(reason => reason instanceof Response ? reason : new Response(null, { status: 503 }));
     if (origin) response.headers.set("Access-Control-Allow-Origin", origin);
     response.headers.set("Access-Control-Expose-Headers", "Content-Disposition, Content-Range, Accept-Ranges, X-Downloads");
     response.headers.set("Vary", "Origin");
