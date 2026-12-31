@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Bell, BookOpen, CheckCheck, ChevronRight, Gamepad2, Megaphone, Wrench, X } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { api, ApiError, request } from "./api";
@@ -9,6 +9,7 @@ const Markdown = lazy(() => import("./Markdown"));
 type Summary = Omit<Announcement, "link" | "body"> & { summary: string };
 const icons = { notice: Megaphone, resources: BookOpen, works: Gamepad2, maintenance: Wrench };
 const batch = (item: Summary | Announcement) => item.id + ":" + item.version;
+const settled = (node: HTMLElement) => Promise.allSettled(node.getAnimations?.().map(animation => animation.finished) ?? []);
 
 function receipts(key: string): Set<string> {
   try {
@@ -57,6 +58,21 @@ function Detail({ item, close }: { item: Announcement; close: () => void }) {
   </article>;
 }
 
+// Retain the previous height while the detail request is in flight.
+function fitNoticeHeight(content: HTMLDivElement | null) {
+  if (!content) return;
+  const viewport = content.parentElement!;
+  viewport.scrollTop = 0;
+  const resize = new ResizeObserver(([{ contentRect }]) => {
+    if (!contentRect.height) viewport.style.removeProperty("--notice-height");
+    else if (!content.querySelector("[role=status]") || !viewport.style.getPropertyValue("--notice-height")) {
+      viewport.style.setProperty("--notice-height", Math.ceil(contentRect.height) + "px");
+    }
+  });
+  resize.observe(content);
+  return () => resize.disconnect();
+}
+
 export default function AnnouncementCenter({ onOpen, onAvailable }: {
   onOpen: () => void; onAvailable: (available: boolean) => void;
 }) {
@@ -69,6 +85,7 @@ export default function AnnouncementCenter({ onOpen, onAvailable }: {
   const [detail, setDetail] = useState<Announcement>();
   const [detailError, setDetailError] = useState(false);
   const [index, setIndex] = useState(0);
+  const [departing, setDeparting] = useState<Summary>();
   const read = useReceipts("announcements:read");
   const closed = useReceipts("announcements:closed");
   const markRead = useEffectEvent((item: Summary) => {
@@ -76,6 +93,7 @@ export default function AnnouncementCenter({ onOpen, onAvailable }: {
   });
   const dialog = useRef<HTMLDialogElement>(null);
   const bell = useRef<HTMLButtonElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
   const lastRequest = useRef(0);
   const serverOffset = useRef(0);
 
@@ -100,9 +118,16 @@ export default function AnnouncementCenter({ onOpen, onAvailable }: {
       }
     }
   }, [onAvailable]);
-  useEffect(() => {
-    dialog.current?.close();
+  useLayoutEffect(() => {
+    // Release the focus trap before the new route focuses its main content.
+    dialog.current?.close("route");
+    setDeparting(undefined);
     setIndex(0);
+  }, [pathname]);
+  useEffect(() => {
+    if (departing && strip.current) void settled(strip.current).then(() => setDeparting(undefined));
+  }, [departing]);
+  useEffect(() => {
     void refresh(30000);
     const focus = () => void refresh(5000);
     window.addEventListener("focus", focus);
@@ -123,14 +148,30 @@ export default function AnnouncementCenter({ onOpen, onAvailable }: {
   const visible = (items ?? []).filter(item => item.scopes.includes("all") || item.scopes.some(s => s === scope));
   const unread = visible.filter(item => !read.has(item));
   const banners = visible.filter(item => item.important && !closed.has(item));
-  const banner = banners.length ? banners[index % banners.length] : undefined;
+  const banner = banners.length ? banners[index % banners.length] : departing;
   const BannerIcon = banner && icons[banner.type];
   const active = visible.find(item => batch(item) === selected);
 
+  function align(panel: HTMLDialogElement) {
+    const { x, y, width, height } = bell.current!.getBoundingClientRect();
+    panel.style.transformOrigin = `${x + width / 2 - panel.offsetLeft}px ${y + height / 2 - panel.offsetTop}px`;
+  }
   function open() {
     onOpen();
-    dialog.current?.showModal();
+    const panel = dialog.current!;
+    delete panel.dataset.closing;
+    panel.returnValue = "";
+    panel.showModal();
+    align(panel);
     void refresh(5000);
+  }
+  async function close() {
+    const panel = dialog.current!;
+    if (panel.dataset.closing) return;
+    align(panel);
+    panel.dataset.closing = "true";
+    await settled(panel);
+    if (panel.dataset.closing) panel.close();
   }
   function show(item: Summary) {
     if (!dialog.current?.open) open();
@@ -143,7 +184,7 @@ export default function AnnouncementCenter({ onOpen, onAvailable }: {
     if (!active) return;
     let current = true;
     void request<Announcement>("/announcements/" + active.id + "?scope=" + scope).then(result => {
-      if (!current) return;
+      if (!current || dialog.current?.dataset.closing) return;
       if (batch(result) !== batch(active)) throw new Error();
       setDetail(result);
       setDetailError(false);
@@ -170,7 +211,7 @@ export default function AnnouncementCenter({ onOpen, onAvailable }: {
     </p>;
     if (selected) {
       if (!active || detailError) return <p className="notice-state" role="alert">公告已更新或暂时无法查看，请返回重试。</p>;
-      return detail ? <Detail item={detail} close={() => dialog.current?.close()} />
+      return detail ? <Detail item={detail} close={close} />
         : <p className="notice-state" role="status">正在加载公告…</p>;
     }
     if (!visible.length) return <p className="notice-state" role="status">{!items && api ? "正在加载公告…" : "暂无公告"}</p>;
@@ -192,21 +233,31 @@ export default function AnnouncementCenter({ onOpen, onAvailable }: {
   return <>
     <button ref={bell} className="notice-bell icon" aria-haspopup="dialog"
       aria-label={unread.length ? `公告中心，${unread.length} 条未读` : "公告中心"} onClick={open}>
-      <Bell size={20} />{!!unread.length && <i />}
+      <Bell size={20} />{!!unread.length && <i key={unread.length} />}
     </button>
-    {banner && BannerIcon && <div className="notice-banner" role="region" aria-label="重要公告">
+    {banner && BannerIcon && <div className="notice-banner" ref={strip} role="region" aria-label="重要公告" inert={!banners.length}>
       <BannerIcon size={19} /><strong>{announcementTypes[banner.type]}</strong>
-      <span title={banner.title}>{banner.title}</span>
+      <span key={batch(banner)} title={banner.title}>{banner.title}</span>
       <button className="notice-more" onClick={() => show(banner)}>查看详情 <ArrowRight size={16} /></button>
       {banners.length > 1 && <button aria-label="下一条重要公告" onClick={() => setIndex(index + 1)}>
         {index % banners.length + 1}/{banners.length} <ChevronRight size={16} />
       </button>}
-      <button aria-label="关闭横幅" onClick={() => { closed.add([banner]); setIndex(0); }}><X size={18} /></button>
+      <button aria-label="关闭横幅" onClick={() => {
+        if (banners.length === 1) {
+          if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setDeparting(banner);
+          bell.current?.focus({ preventScroll: true });
+        }
+        closed.add([banner]);
+        setIndex(0);
+      }}><X size={18} /></button>
     </div>}
-    <dialog ref={dialog} className="notice-panel" aria-labelledby="notice-title" onClose={() => {
-      back();
-      bell.current?.focus({ preventScroll: true });
-    }} onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
+    <dialog ref={dialog} className="notice-panel" aria-labelledby="notice-title"
+      onCancel={event => { event.preventDefault(); void close(); }}
+      onClick={event => { if (event.target === event.currentTarget) void close(); }}
+      onClose={event => {
+        back();
+        if (event.currentTarget.returnValue !== "route") bell.current?.focus({ preventScroll: true });
+      }}>
       <div>
         <div className="notice-head">
           {selected && <button aria-label="返回公告中心" onClick={back}><ArrowLeft size={20} /></button>}
@@ -214,9 +265,9 @@ export default function AnnouncementCenter({ onOpen, onAvailable }: {
           {!selected && !!unread.length && <button className="notice-read" onClick={() => read.add(visible)}>
             <CheckCheck size={17} />全部标为已读
           </button>}
-          <button aria-label="关闭公告面板" onClick={() => dialog.current?.close()}><X size={20} /></button>
+          <button aria-label="关闭公告面板" onClick={close}><X size={20} /></button>
         </div>
-        <div className="notice-scroll" key={selected}>{panel()}</div>
+        <div className="notice-scroll"><div key={selected} ref={fitNoticeHeight}>{panel()}</div></div>
       </div>
     </dialog>
   </>;

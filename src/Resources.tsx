@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUpRight, Atom, BookOpen, Boxes, CircuitBoard,
   Dices, FileCode, FileText, FlaskConical, Grid2X2, Network, Search,
@@ -8,6 +8,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, request } from "./api";
 import { categories, homeworkTypes, type Course, type Material, type UpdateCount } from "./data/courses";
 import MaterialDownload from "./MaterialDownload";
+import { duration } from "./motion";
 import { Back, Footer, NotFound, Title } from "./Shared";
 import "./resources.css";
 
@@ -19,17 +20,112 @@ const subjects: Record<string, typeof BookOpen> = {
   ethics: Scale, marx: BookMarked, "modern-history": LibraryBig,
 };
 
-function Subject({ course, query }: { course: Course; query: string }) {
-  const Icon = subjects[course.slug] ?? BookOpen;
-  const types = categories.filter(type => course.files.some(file => file.type === type));
-  return <Link className="course-tile" to={{ pathname: `/resources/${course.slug}`, search: query }}>
-    <Icon size={29} />
-    <div>
-      <h2>{course.name}</h2>
-      <p>{types.join(" · ")}</p>
+function CourseSearch() {
+  const [params, setParams] = useSearchParams();
+  const query = params.get("q") ?? "";
+  const [text, setText] = useState(query);
+  const composing = useRef(false);
+  useLayoutEffect(() => setText(query), [query]);
+  function search(value: string) {
+    setText(value);
+    if (!composing.current && value !== query) setParams(value ? { q: value } : {}, { replace: true });
+  }
+  return <div className="library-heading">
+    <h1 className="page-title">课程资源</h1>
+    <label className="search">
+      <Search size={18} />
+      <input type="search" aria-label="搜索学科" placeholder="搜索学科" value={text}
+        onCompositionStart={() => { composing.current = true; }}
+        onCompositionEnd={e => { composing.current = false; search(e.currentTarget.value); }}
+        onChange={e => search(e.target.value)} />
+    </label>
+  </div>;
+}
+
+function CourseGrid({ courses, query, onOpen }: {
+  courses: Course[]; query: string; onOpen: (tile: HTMLElement, slug: string) => void;
+}) {
+  const search = query.trim().normalize("NFKC").toLowerCase();
+  const params = query ? new URLSearchParams({ q: query }).toString() : "";
+  const [shown, setShown] = useState(search);
+  const grid = useRef<HTMLDivElement>(null);
+  const before = useRef<Map<Element, DOMRect>>(null);
+  const matches = (course: Course, value: string) => course.name.normalize("NFKC").toLowerCase().includes(value);
+  const visible = courses.filter(course => matches(course, shown));
+
+  // Let departing tiles fade, then measure the current (possibly moving) positions before reflow.
+  useLayoutEffect(() => {
+    if (shown === search) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !Element.prototype.animate) {
+      setShown(search);
+      return;
+    }
+    const list = grid.current!;
+    function swap() {
+      before.current = new Map(Array.from(list.children, tile => [tile, tile.getBoundingClientRect()]));
+      setShown(search);
+    }
+    if (!list.querySelector("[inert]")) return swap();
+    const timer = setTimeout(swap, duration("press"));
+    return () => clearTimeout(timer);
+  }, [shown, search]);
+
+  useLayoutEffect(() => {
+    const positions = before.current;
+    if (!positions) return;
+    const style = getComputedStyle(grid.current!);
+    const timing = { duration: duration("page"), easing: style.getPropertyValue("--motion-ease") };
+    const animations = Array.from(grid.current!.children, tile => {
+      const from = positions.get(tile);
+      if (!from) return tile.animate({ opacity: [0, 1] }, timing);
+      const to = tile.getBoundingClientRect();
+      return tile.animate({ translate: [`${from.x - to.x}px ${from.y - to.y}px`, "0 0"] }, timing);
+    });
+    before.current = null;
+    return () => animations.forEach(animation => animation.cancel());
+  }, [shown]);
+
+  return <>
+    <div className="subjects" ref={grid}>
+      {visible.map(course => {
+        const Icon = subjects[course.slug] ?? BookOpen;
+        const types = categories.filter(type => course.files.some(file => file.type === type));
+        return <Link key={course.slug} className="course-tile" inert={!matches(course, search)}
+          to={{ pathname: `/resources/${course.slug}`, search: params }}
+          onClick={e => {
+            if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) onOpen(e.currentTarget, course.slug);
+          }}>
+          <Icon size={29} />
+          <div>
+            <h2>{course.name}</h2>
+            <p>{types.join(" · ")}</p>
+          </div>
+          <ArrowUpRight size={19} />
+        </Link>;
+      })}
     </div>
-    <ArrowUpRight size={19} />
-  </Link>;
+    {!visible.length && <p className="empty" role="status">没有找到匹配的学科</p>}
+  </>;
+}
+
+function CourseLoading({ detail }: { detail: boolean }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 180);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!slow) return null;
+  return <div role="status" aria-label="正在加载资料" className="course-loading">
+    {detail && <div aria-hidden="true" className="course-placeholder">
+      <div className="page-title" />
+      <div className="categories">{["", ...categories].map(type => <i key={type} />)}</div>
+    </div>}
+    <div className={detail ? "rows" : "subjects"} aria-hidden="true">
+      {Array.from({ length: 6 }, (_, i) => <div key={i} className={detail ? "file-row" : "course-tile"}>
+        <i /><div><h2 /><p /></div>
+      </div>)}
+    </div>
+  </div>;
 }
 
 function FileRow({ file, preview, update }: { file: Material; preview: () => void; update: UpdateCount }) {
@@ -55,16 +151,13 @@ function FileRow({ file, preview, update }: { file: Material; preview: () => voi
   </li>;
 }
 
-function CourseFiles({ course }: { course: Course }) {
+function CourseFiles({ course, update }: { course: Course; update: UpdateCount }) {
   const [params, setParams] = useSearchParams();
   const type = categories.find(t => t === params.get("type"));
   const subtype = type === "作业" && homeworkTypes.find(t => t === params.get("subtype"));
   const [preview, setPreview] = useState<Material>();
-  const [files, setFiles] = useState(course.files);
-  const update = useCallback<UpdateCount>((id, change) => {
-    setFiles(items => items.map(file => file.id === id ? { ...file, ...change } : file));
-  }, []);
-  const visible = files.filter(file =>
+  const Icon = subjects[course.slug] ?? BookOpen;
+  const visible = course.files.filter(file =>
     (!type || type === file.type) && (!subtype || subtype === file.subtype)
   );
   const query = params.get("q");
@@ -80,7 +173,7 @@ function CourseFiles({ course }: { course: Course }) {
 
   return <>
     <Back to={back}>全部学科</Back>
-    <h1 className="page-title">{course.name}</h1>
+    <h1 className="page-title course-title"><Icon /><span>{course.name}</span></h1>
     <div role="group" aria-label="资料分类" className="categories">
       {["", ...categories].map(c => <button key={c} aria-pressed={c === (type ?? "")}
         onClick={() => filter(c)}>{c || "全部"}</button>)}
@@ -102,43 +195,71 @@ function CourseFiles({ course }: { course: Course }) {
 
 export default function Resources() {
   const { slug } = useParams();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const query = params.get("q") ?? "";
   const [courses, setCourses] = useState<Course[]>();
   const [failed, setFailed] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  const origin = useRef<{ slug: string; query: string; top: number; icon: DOMRect; title: DOMRect; font: number }>(null);
+  const update = useCallback<UpdateCount>((id, change) => {
+    setCourses(items => items?.map(item => item.slug !== slug ? item : {
+      ...item, files: item.files.map(file => file.id === id ? { ...file, ...change } : file),
+    }));
+  }, [slug]);
+
   useEffect(() => {
-    if (!api) return;
+    if (!api || failed) return;
     let active = true;
-    request<Course[]>("/courses").then(data => {
-      if (active) setCourses(data.filter(c => c.files.length > 0));
-    }).catch(() => { if (active) setFailed(true); });
+    queueMicrotask(() => {
+      if (!active) return;
+      request<Course[]>("/courses").then(data => {
+        if (active) setCourses(data.filter(c => c.files.length > 0));
+      }).catch(() => { if (active) setFailed(true); });
+    });
     return () => { active = false; };
-  }, []);
+  }, [failed]);
+
+  function remember(tile: HTMLElement, slug: string) {
+    const title = tile.querySelector("h2")!;
+    origin.current = {
+      slug, query, top: window.scrollY,
+      icon: tile.querySelector("svg")!.getBoundingClientRect(),
+      title: title.getBoundingClientRect(), font: parseFloat(getComputedStyle(title).fontSize),
+    };
+  }
+
+  useLayoutEffect(() => {
+    const from = origin.current;
+    if (!from || !section.current) return;
+    if (from.query !== query) {
+      origin.current = null;
+      return;
+    }
+    if (!slug) {
+      window.scrollTo({ top: from.top, behavior: "instant" });
+      return;
+    }
+    if (from.slug !== slug || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    section.current.dataset.shared = "resource";
+    section.current.querySelectorAll<HTMLElement>(".course-title > *").forEach((part, index) => {
+      const start = index ? from.title : from.icon;
+      const end = part.getBoundingClientRect();
+      const scale = index ? from.font / parseFloat(getComputedStyle(part).fontSize) : start.height / end.height;
+      part.style.setProperty("--course-from", `translate(${start.x - end.x}px, ${start.y - end.y}px) scale(${scale})`);
+    });
+  }, [slug, query]);
 
   const course = courses?.find(c => c.slug === slug);
   if (slug && courses && !course) return <NotFound />;
-  const query = params.get("q") ?? "";
-  const search = query.trim().normalize("NFKC").toLowerCase();
-  const matches = courses?.filter(c => c.name.normalize("NFKC").toLowerCase().includes(search));
-
   return <>
     <Title name={course?.name ?? "课程资源"} />
-    <section className="shell content library">
-      {course ? <CourseFiles course={course} /> : <>
-        <div className="library-heading">
-          <h1 className="page-title">课程资源</h1>
-          <label className="search">
-            <Search size={18} />
-            <input type="search" aria-label="搜索学科" placeholder="搜索学科" value={query}
-              onChange={e => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })} />
-          </label>
-        </div>
-        {matches?.length ? <div className="subjects">
-          {matches.map(item => <Subject key={item.slug} course={item} query={params.toString()} />)}
-        </div> : <p className="empty" role="status">
-          {failed ? "暂时无法加载资料，请稍后重试" : !api || courses?.length === 0 ? "资料整理中，陆续更新"
-            : !courses ? "正在加载学科…" : "没有找到匹配的学科"}
-        </p>}
-      </>}
+    <section className="shell content library" ref={section}>
+      {!slug && <CourseSearch />}
+      {course ? <CourseFiles key={course.slug} course={course} update={update} />
+        : failed ? <p className="empty" role="alert">暂时无法加载资料。<button onClick={() => setFailed(false)}>重新加载</button></p>
+        : !api || courses?.length === 0 ? <p className="empty" role="status">资料整理中，陆续更新</p>
+        : !courses ? <CourseLoading detail={!!slug} />
+        : <CourseGrid courses={courses} query={query} onOpen={remember} />}
     </section>
     <Footer />
   </>;

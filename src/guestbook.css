@@ -10,7 +10,13 @@
 }
 .gb-heading h1 { margin: 0; align-self: end; }
 .gb-heading p { align-self: start; font-size: clamp(16px, 1.25vw, 18px); }
-.gb-flight { grid-area: 1 / 2 / 3; position: relative; isolation: isolate; color: var(--blue); }
+.gb-flight {
+  grid-area: 1 / 2 / 3;
+  position: relative;
+  isolation: isolate;
+  color: var(--blue);
+  --flight: 1.45s cubic-bezier(.3, .2, .42, 1) both;
+}
 .gb-flight::before {
   content: "";
   position: absolute;
@@ -18,6 +24,33 @@
   z-index: -1;
   background: radial-gradient(var(--dots) 1px, transparent 1.3px) center / 16px 16px;
   mask-image: radial-gradient(ellipse, #0009 30%, transparent 74%);
+}
+.gb-flight svg { overflow: visible; }
+@supports (offset-anchor: 216px 67px) {
+  .gb-trace { stroke-dasharray: 1; animation: gb-draw var(--flight); }
+  .gb-arrival {
+    offset-path: var(--path);
+    offset-distance: 100%;
+    offset-anchor: 216px 67px;
+    offset-rotate: auto 37.65deg;
+    transform-origin: 216px 67px;
+    animation: gb-fly var(--flight);
+  }
+}
+.gb-sent { transform-origin: 216px 67px; animation: gb-send .9s var(--motion-ease); }
+@keyframes gb-draw { from { stroke-dashoffset: 1; } }
+@keyframes gb-fly {
+  from { offset-distance: 0%; opacity: 0; transform: scale(.16); }
+  12% { opacity: 1; }
+  72% { transform: scale(.34); }
+  to { offset-distance: 100%; transform: scale(1); }
+}
+@keyframes gb-send {
+  10% { transform: translate(-6px, 3px) rotate(3deg); opacity: 1; animation-timing-function: ease-in; }
+  38% { transform: translate(90px, -48px) scale(.62); opacity: 0; }
+  43% { transform: translate(-96px, 24px) scale(.55); opacity: 0; }
+  74% { opacity: 1; }
+  to { transform: none; }
 }
 .gb-prompt { margin-bottom: 22px; border-left: 2px solid var(--blue); padding-left: 14px; }
 .gb-composer {
@@ -43,7 +76,8 @@
 .gb-name:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px var(--wash); }
 .gb-preview { flex: none; color: var(--body); font-size: 15px; min-height: 42px; padding-inline: 8px; }
 .gb-preview:hover, .gb-preview[aria-pressed=true], .gb-check button, .gb-state button, .gb-more { color: var(--blue); }
-.gb-composer textarea, .gb-draft { display: block; margin-block: 18px 10px; min-height: 5.4em; }
+.gb-editor { margin-block: 18px 10px; }
+.gb-composer textarea, .gb-draft { display: block; min-height: 5.4em; animation: appear var(--motion-hover) var(--motion-ease); }
 .gb-composer textarea {
   color: var(--text);
   font: inherit;
@@ -67,7 +101,10 @@
 .gb-composer [role="status"] { color: var(--blue); }
 .gb-check { min-height: 65px; margin-top: 14px; }
 .gb-feed { margin-top: 46px; scroll-margin-top: 22px; }
+.gb-feed [aria-busy] { transition: opacity var(--motion-hover); }
 .gb-feed [aria-busy=true] { opacity: .6; }
+.gb-entry, .gb-reply, .gb-composer > p { animation: appear var(--motion-page) var(--motion-ease) backwards; }
+.gb-reply { animation-delay: 65ms; }
 .gb-toolbar { border-bottom: 1px solid var(--line); padding-bottom: 12px; flex-wrap: wrap; }
 .gb-toolbar h2 { font-size: 24px; }
 .gb-toolbar h2 span { font-size: 18px; font-weight: 550; color: var(--muted); margin-left: 4px; }
@@ -90,6 +127,21 @@
 .gb-like { margin-left: auto; }
 .gb-like button { min-height: 42px; padding: 0 7px; gap: 6px; }
 .gb-like button[aria-pressed=true], .gb-like button:hover { color: var(--blue); }
+.gb-pulse { animation: gb-pulse var(--motion-popup) var(--motion-ease); }
+.gb-count { --step: 1lh; overflow: hidden; font-variant-numeric: tabular-nums; }
+.gb-count [data-previous] { display: block; position: relative; animation: gb-roll var(--motion-nav) var(--motion-ease); }
+[aria-pressed=false] .gb-count { --step: -1lh; }
+.gb-count [data-previous]::before {
+  content: attr(data-previous);
+  position: absolute;
+  right: 0;
+  top: calc(-1 * var(--step));
+}
+@keyframes gb-pulse {
+  from { transform: scale(.8); }
+  45% { transform: scale(1.22); }
+}
+@keyframes gb-roll { from { transform: translateY(var(--step)); } }
 .gb-body { grid-column: 2; }
 .gb-more { min-height: 40px; gap: 4px; font-size: 15px; }
 .gb-reply { background: var(--surface); padding: 16px 20px; border-radius: 0 10px 10px 0; border-left: 3px solid var(--dots); margin-top: 16px; }
@@ -107,6 +159,7 @@
   .gb-heading h1 { align-self: center; }
   .gb-heading p { grid-column: 1 / -1; line-height: 1.75; }
   .gb-flight { grid-row: 1; }
+  .gb-flight svg > path { stroke-width: 2.4; stroke-dasharray: 6 8; }
   .gb-composer { padding: 16px; }
   .gb-preview { padding-inline: 4px; }
   .gb-shortcut { display: none; }

@@ -15,6 +15,11 @@
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--paper);
 }
+.notice-bell i { animation: notice-pulse var(--motion-popup) var(--motion-ease); }
+@keyframes notice-pulse {
+  from { transform: scale(.55); }
+  42% { transform: scale(1.18); }
+}
 .notice-banner {
   grid-area: 3 / 1 / auto / -1;
   display: flex;
@@ -30,6 +35,12 @@
 }
 .notice-banner strong { white-space: nowrap; font-weight: 620; }
 .notice-banner span { color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.notice-banner span, .notice-scroll > div, .notice-detail { animation: appear var(--motion-page) var(--motion-ease); }
+.notice-banner[inert] { overflow: hidden; animation: notice-collapse var(--motion-nav) ease-in-out forwards; }
+@keyframes notice-collapse {
+  from { max-height: 5.4em; }
+  to { max-height: 0; opacity: 0; margin-bottom: 0; padding-block: 0; }
+}
 .notice-banner button, .notice-head button, .notice-detail > a {
   display: inline-flex;
   align-items: center;
@@ -45,7 +56,7 @@
 .notice-banner button:last-child { margin-right: -5px; }
 .notice-panel {
   position: fixed;
-  inset: calc(var(--header) - 8px) max(var(--gutter), (100vw - 1380px) / 2) auto auto;
+  inset: calc(var(--header) - 8px) max(var(--gutter), (100vw - 1664px) / 2) auto auto;
   margin: 0;
   width: min(456px, 100% - 32px);
   max-height: none;
@@ -58,7 +69,21 @@
   overflow: hidden;
 }
 .notice-panel::backdrop { background: light-dark(#08133724, #04071485); }
-.notice-panel[open] { animation: appear .2s ease-out; }
+.notice-panel[data-closing] > div { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .notice-panel { transition: transform var(--motion-popup) var(--motion-ease), opacity var(--motion-hover); }
+  .notice-panel::backdrop { transition: opacity var(--motion-popup); }
+  .notice-panel[data-closing] {
+    transform: scale(.06);
+    opacity: 0;
+    transition: transform var(--motion-popup) cubic-bezier(.55, 0, .78, .15), opacity var(--motion-hover) 140ms;
+  }
+  .notice-panel[data-closing]::backdrop { opacity: 0; }
+  @starting-style {
+    .notice-panel[open] { opacity: 0; transform: scale(.06); }
+    .notice-panel[open]::backdrop { opacity: 0; }
+  }
+}
 .notice-panel > div { display: flex; flex-direction: column; max-height: min(650px, 100dvh - var(--header) - 20px); }
 .notice-head {
   display: flex;
@@ -71,6 +96,9 @@
 .notice-head button { color: var(--muted); border-radius: 8px; }
 .notice-head .notice-read, .notice-state button { color: var(--blue); }
 .notice-scroll { overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+@media (min-width: 681px) {
+  .notice-scroll { height: var(--notice-height); transition: height var(--motion-nav) var(--motion-ease); }
+}
 .notice-state { padding: 64px 18px; font-size: 15px; text-align: center; }
 .notice-item {
   display: grid;

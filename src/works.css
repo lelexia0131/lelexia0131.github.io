@@ -18,13 +18,30 @@
   border: 1px solid #69719b27;
 }
 .cover { aspect-ratio: 16 / 9; }
-.cover img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 56%; transition: transform .5s ease; }
+.cover img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 56%; transition: transform var(--motion-shared) var(--motion-ease); }
+.moving-shot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  max-width: none;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.work-crossing { position: fixed; inset: 0; pointer-events: none; clip-path: inset(var(--header-height, var(--header)) 0 0); z-index: 2; }
+.work-exit { position: fixed; inset-inline: 0; }
+.work-exit *, .work-exit { animation: none !important; transition: none !important; }
+:is(.cover, .enlarge, .pan, .game-stills button)[data-transfer], .detail [data-expanded] { opacity: 0; }
+.content[data-shared="works"] .portfolio { animation: works-return var(--motion-page) 150ms var(--motion-ease) backwards; }
+@keyframes works-return { from { opacity: 0; } }
+.content[data-shared="works"] :is(.page-title, .back, .showcase header, .gallery figcaption, .detail-section),
+.content[data-shared="works"] ~ .site-footer { animation: appear var(--motion-page) 150ms var(--motion-ease) backwards; }
 .work-heading { display: flex; gap: 16px; align-items: center; }
 .work-heading img { object-fit: contain; flex: none; }
 .work-heading h2 { font-size: clamp(20px, 2.5vw, 26px); text-wrap: balance; }
 .work-heading span { color: var(--muted); font-weight: 520; font-size: 15px; }
 .work .work-heading { margin-block: 26px 18px; }
-.work-heading svg { margin-left: auto; transition: transform .25s; }
+.work-heading svg { margin-left: auto; transition: transform var(--motion-hover) var(--motion-ease); }
 .work-meta {
   display: flex;
   flex-wrap: wrap;
@@ -40,7 +57,7 @@
 .work-meta a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .work .work-heading:hover { color: var(--blue); }
 .work .work-heading:hover svg { transform: translateX(4px); }
-.work:has(.work-heading:hover) .cover img { transform: scale(1.045); }
+.work:has(.work-heading:hover) .cover:not([data-transfer]) img { transform: scale(1.03); }
 .detail { padding-top: clamp(34px, 5svh, 64px); }
 .showcase { display: grid; grid-template-columns: 34fr 60fr; gap: 6%; align-items: center; }
 .showcase header { padding-bottom: 36px; }
@@ -51,7 +68,8 @@
 .showcase .work-heading span { font-size: 18px; }
 .showcase .button, .status { margin-top: 30px; }
 .status { display: inline-block; color: var(--blue); font-size: 16px; font-weight: 650; }
-.enlarge { cursor: zoom-in; }
+.enlarge, .game-stills button { cursor: zoom-in; transition: none; }
+.gallery .enlarge:active, .game-stills button:active { transform: none; }
 .enlarge img { width: 100%; height: auto; }
 .enlarge span {
   display: grid;
@@ -64,7 +82,7 @@
   color: white;
   background: #0c101acc;
   border-radius: 50%;
-  transition: transform .2s;
+  transition: transform var(--motion-hover) var(--motion-ease);
 }
 .enlarge:hover span { transform: scale(1.1); }
 .caption { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; }
@@ -92,12 +110,19 @@
   max-height: 100dvh;
 }
 .viewer[open] { display: grid; grid-template-rows: 68px minmax(0, 1fr) 68px; }
-.viewer::backdrop { background: #05070dfa; }
+.viewer::backdrop { background: #05070ded; transition: opacity var(--motion-shared) var(--motion-ease); }
+.viewer.closing::backdrop { opacity: 0; }
+.viewer.closing > :is(.viewer-actions, .caption) { opacity: 0; pointer-events: none; }
+.viewer-actions, .viewer .caption { transition: opacity var(--motion-hover); }
+@starting-style {
+  .viewer[open]::backdrop, .viewer[open] :is(.viewer-actions, .caption) { opacity: 0; }
+}
 .viewer-actions { justify-self: end; display: flex; align-items: center; gap: 12px; }
 .viewer :focus-visible { outline-color: #9ab4ff; }
-.pan { place-self: center; max-width: 100%; max-height: 100%; overflow: auto; border-radius: 6px; }
-.pan img { width: auto; max-height: calc(100dvh - 136px); }
-.zoomed { width: 100%; overscroll-behavior: contain; }
+.pan { place-self: center; max-width: 100%; max-height: 100%; overflow: auto; border-radius: 6px; touch-action: none; }
+.pan img { width: auto; height: auto; max-height: calc(100dvh - 136px); user-select: none; }
+.zoomed { width: 100%; overscroll-behavior: contain; cursor: grab; }
+.zoomed:active { cursor: grabbing; }
 .zoomed img { min-width: 150%; max-width: none; max-height: none; }
 .viewer .caption { width: min(100%, 960px); justify-self: center; }
 .detail-section {
@@ -112,6 +137,35 @@
 .detail-section h3 { font-size: 18px; line-height: 1.65; margin-bottom: 10px; }
 .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
 .features p, .showcase p { text-wrap: balance; }
+.game-stills { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 32px; }
+.game-stills button {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 650 / 700;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+/* Both Wildgrid screens place the camp board at (195, 118) in the original 1280 × 900 image. */
+.game-stills img {
+  position: absolute;
+  left: calc(-100% * 195 / 650);
+  top: calc(-100% * 118 / 700);
+  width: calc(100% * 1280 / 650);
+  max-width: none;
+  height: auto;
+}
+.game-stills figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; }
+@supports (animation-timeline: view()) {
+  .features > div, .game-stills figure, .detail-section .release {
+    animation: appear linear backwards;
+    animation-timeline: view();
+    animation-range: entry 0% entry 52%;
+  }
+  .features > div:nth-child(2), .game-stills figure:nth-child(2) { animation-range-end: entry 70%; }
+  .features > div:nth-child(3) { animation-range-end: entry 88%; }
+}
 .release time { font-size: 14px; margin-left: 12px; color: var(--muted); font-weight: 500; }
 .release ul { padding-left: 1.2em; line-height: 2; color: var(--body); margin-block: 8px 22px; }
 .release li::marker { color: var(--blue); }
@@ -144,6 +198,7 @@
   .detail-section h2 { font-size: 22px; }
   .showcase .work-heading img { width: 48px; height: 48px; }
   .features { grid-template-columns: 1fr; }
+  .game-stills { grid-template-columns: 1fr; }
   .features h3 { margin-bottom: 6px; }
   .release code { white-space: normal; overflow-wrap: anywhere; }
   .enlarge span { bottom: 9px; right: 9px; width: 34px; height: 34px; }

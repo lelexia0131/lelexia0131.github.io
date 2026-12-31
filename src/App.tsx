@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Menu, Monitor, Moon, Sun, X } from "lucide-react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import Home from "./Home";
+import { duration } from "./motion";
 import AnnouncementCenter from "./AnnouncementCenter";
 import { NotFound } from "./Shared";
 
@@ -20,39 +21,108 @@ const themes = [
 
 function ThemeSwitch() {
   const [preference, setPreference] = useState(document.documentElement.dataset.preference);
+  const transition = useRef<ViewTransition | null>(null);
 
   useEffect(() => {
     const media = matchMedia("(prefers-color-scheme: dark)");
     function apply() {
       const root = document.documentElement;
-      root.dataset.preference = preference;
-      root.dataset.theme = preference === "system" ? (media.matches ? "dark" : "light") : preference;
+      if (root.dataset.preference === "system") root.dataset.theme = media.matches ? "dark" : "light";
     }
     apply();
     media.addEventListener("change", apply);
-    return () => media.removeEventListener("change", apply);
-  }, [preference]);
+    return () => {
+      media.removeEventListener("change", apply);
+      transition.current?.skipTransition();
+    };
+  }, []);
+
+  function select(id: string, button: HTMLButtonElement) {
+    const root = document.documentElement;
+    transition.current?.skipTransition();
+    root.dataset.preference = id;
+    setPreference(id);
+    try { localStorage.setItem("theme", id); } catch { /* Storage may be disabled. */ }
+    const theme = id === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : id;
+    if (theme === root.dataset.theme) return;
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      root.dataset.theme = theme;
+      return;
+    }
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    root.style.setProperty("--theme-origin", `${x}px ${y}px`);
+    root.style.setProperty("--theme-radius", radius + "px");
+    transition.current = document.startViewTransition(() => {
+      if (root.dataset.preference === id) root.dataset.theme = theme;
+    });
+    // Rapid changes intentionally skip the previous snapshot before it is ready.
+    void transition.current.ready.catch(() => {});
+  }
 
   return <div className="themes" role="group" aria-label="主题">
     {themes.map(({ id, name, Icon }) => (
       <button key={id} aria-pressed={preference === id} aria-label={name} title={name}
-        onClick={() => {
-          setPreference(id);
-          try { localStorage.setItem("theme", id); } catch { /* Storage may be disabled. */ }
-        }}>
+        onClick={event => select(id, event.currentTarget)}>
         <Icon size={17} />
       </button>
     ))}
   </div>;
 }
 
-function Header() {
+function Header({ replay }: { replay: () => void }) {
   const [open, setOpen] = useState(false);
   const [community, setCommunity] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
+  const nav = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
 
+  useLayoutEffect(() => {
+    const bar = header.current!;
+    function scroll() {
+      bar.style.setProperty("--frost", String(Math.min(1, Math.max(0, scrollY / 80))));
+    }
+    const size = new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--header-height", bar.offsetHeight + "px");
+    });
+    size.observe(bar);
+    scroll();
+    window.addEventListener("scroll", scroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", scroll);
+      document.documentElement.style.removeProperty("--header-height");
+      size.disconnect();
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const list = nav.current!;
+    const line = list.querySelector<HTMLElement>(".nav-line")!;
+    const active = list.querySelector<HTMLElement>(".active");
+    line.hidden = !active;
+    if (!active) return;
+    function align() {
+      const x = active!.offsetLeft + active!.offsetWidth / 2 - line.offsetWidth / 2;
+      if (line.style.transform === `translateX(${x}px)`) return;
+      const from = line.getBoundingClientRect().left - list.getBoundingClientRect().left;
+      const moved = line.style.transform && Math.abs(x - from) > .5;
+      line.style.transform = `translateX(${x}px)`;
+      if (moved && line.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        line.getAnimations().forEach(animation => animation.cancel());
+        line.animate([
+          { transform: `translateX(${from}px)` },
+          { transform: `translateX(${from + (x - from) * .48}px) scaleX(1.9)`, offset: .38 },
+          { transform: line.style.transform },
+        ], { duration: duration("nav"), easing: "ease-in-out" });
+      }
+    }
+    align();
+    const resize = new ResizeObserver(align);
+    resize.observe(list);
+    for (const link of list.querySelectorAll("a")) resize.observe(link);
+    return () => resize.disconnect();
+  }, [pathname, community]);
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!open) return;
@@ -77,8 +147,14 @@ function Header() {
 
   return <header className="site-header" ref={header}>
     <div className="shell header-inner">
-      <Link className="brand" to="/" onClick={() => setOpen(false)}>
-        <img src="/favicon.svg?v=7f7a8734" alt="" width="35" height="35" />Lelexia
+      <Link className="brand" to="/" aria-label={pathname === "/" ? "Lelexia，重播开场" : "Lelexia"} onClick={event => {
+        setOpen(false);
+        if (pathname === "/" && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+          event.preventDefault();
+          replay();
+        }
+      }}>
+        <img src="/favicon.svg?v=7f7a8734" alt="" width="35" height="35" />{pathname !== "/" && "Lelexia"}
       </Link>
       <AnnouncementCenter onOpen={() => setOpen(false)} onAvailable={setCommunity} />
       <ThemeSwitch />
@@ -86,25 +162,42 @@ function Header() {
         aria-label={open ? "关闭导航" : "打开导航"} onClick={() => setOpen(!open)}>
         {open ? <X /> : <Menu />}
       </button>
-      <nav aria-label="主导航" id="nav" className={open ? "open" : ""}>
+      <nav ref={nav} aria-label="主导航" id="nav" className={open ? "open" : ""}>
         {links.map(([to, label]) => (community || to !== "/guestbook") && <NavLink key={to} to={to} end={to === "/"}
           onClick={() => setOpen(false)}>{label}</NavLink>)}
+        <span aria-hidden="true" className="nav-line" />
       </nav>
     </div>
   </header>;
 }
 
-export default function App() {
+// Restore the list in the new route's layout effect, after this default reset.
+function ScrollReset() {
   const { pathname } = useLocation();
-  const [entering, setEntering] = useState(() => !pathname.startsWith("/admin") && !matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const main = useRef<HTMLElement>(null);
   const previous = useRef(pathname);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const old = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    return () => { history.scrollRestoration = old; };
+  }, []);
+  useLayoutEffect(() => {
     if (previous.current !== pathname) {
       window.scrollTo({ top: 0, behavior: "instant" });
-      main.current?.focus({ preventScroll: true });
+      document.querySelector("main")?.focus({ preventScroll: true });
       previous.current = pathname;
     }
+  }, [pathname]);
+  return null;
+}
+
+export default function App() {
+  const { pathname } = useLocation();
+  const main = useRef<HTMLElement>(null);
+  const replay = useRef<() => void>(null);
+  const [initialHome, setInitialHome] = useState(() => pathname === "/" &&
+    (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming)?.type !== "back_forward");
+  useLayoutEffect(() => {
+    if (pathname !== "/") setInitialHome(false);
   }, [pathname]);
 
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
@@ -114,21 +207,18 @@ export default function App() {
   }
 
   return <>
-    {entering && <div aria-hidden="true" className="entrance" onAnimationEnd={event => {
-      if (event.target === event.currentTarget) setEntering(false);
-    }}>
-      <img src="/favicon.svg?v=7f7a8734" alt="" width="76" height="76" />
-    </div>}
     <a className="skip" href="#main-content" onClick={(event) => {
       event.preventDefault();
       main.current?.focus();
     }}>跳转到正文</a>
-    <Header />
+    <Header replay={() => replay.current?.()} />
     <main id="main-content" ref={main} tabIndex={-1}>
+      <ScrollReset />
       <Suspense fallback={<p className="shell loading" role="status">加载中…</p>}>
-        <div key={pathname} className="route">
+        <div key={pathname.startsWith("/resources/") ? "/resources" : pathname}
+          className={initialHome && pathname === "/" ? "route initial-home" : "route"}>
           <Routes>
-            <Route index element={<Home />} />
+            <Route index element={<Home replay={replay} initial={initialHome} />} />
             <Route path="works/:slug?" element={<Works />} />
             <Route path="resources/:slug?" element={<Resources />} />
             <Route path="guestbook" element={<Guestbook />} />

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Download, LoaderCircle, RotateCw } from "lucide-react";
 import { fileUrl, type Material, type UpdateCount } from "./data/courses";
 
 export default function MaterialDownload({ file, update, compact = false }: {
@@ -9,6 +9,8 @@ export default function MaterialDownload({ file, update, compact = false }: {
   if (file.viewOnly) return null;
   const url = fileUrl(file, true);
   const name = file.name + ".pdf";
+  const Icon = status === "pending" ? LoaderCircle : status === "error" ? RotateCw : Download;
+  const label = status === "pending" ? "下载中" : status === "error" ? "重试" : "下载";
 
   async function save(event: React.MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
@@ -32,9 +34,9 @@ export default function MaterialDownload({ file, update, compact = false }: {
 
   return <>
     <a className={compact ? "icon" : undefined} href={url} download={name} onClick={save}
-      aria-busy={status === "pending"} aria-label={compact ? "下载文件" : `下载${file.name}`}>
-      <Download size={17} />{!compact && "下载"}
+      aria-busy={status === "pending"} aria-label={(status === "error" ? "重试下载" : label) + (compact ? "文件" : file.name)}>
+      <Icon size={17} />{!compact && label}
     </a>
-    {status === "error" && <span role="alert">下载失败，请重试</span>}
+    {status === "error" && <span role="alert">下载失败</span>}
   </>;
 }

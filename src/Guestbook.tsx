@@ -1,27 +1,51 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, Heart, MessageCircle, PencilLine, Pin, Send, UserRound } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiError, request } from "./api";
 import type { GuestbookSettings, Message, Page } from "./data/community";
 import Markdown from "./Markdown";
+import { duration } from "./motion";
 import { Footer, Title } from "./Shared";
 import Turnstile from "./Turnstile";
 import "./guestbook.css";
 
-function PaperPlane() {
+const trail = "M7 76C54 110 99 32 156 49C205 63 132 125 112 83C91 39 124 3 144 33C165 65 103 110 78 85C47 54 125 47 154 72Q181 94 216 67";
+
+function PaperPlane({ sent }: { sent: number }) {
   return <div className="gb-flight" aria-hidden="true">
     <svg viewBox="0 0 330 120">
-      <path d="M7 76C54 110 99 32 156 49C205 63 132 125 112 83C91 39 124 3 144 33C165 65 103 110 78 85C47 54 125 47 154 72Q181 94 216 67"
+      <mask id="gb-trail">
+        <path d={trail} className="gb-trace" pathLength="1" stroke="white" strokeWidth="5" fill="none" />
+      </mask>
+      <path d={trail} mask="url(#gb-trail)"
         stroke="currentColor" strokeDasharray="4 6" strokeLinecap="round" strokeWidth="1.7" fill="none" />
-      <path d="M200 43 314 13 236 65Z" fill="#94aeff" />
-      <path d="M236 65 314 13 242 96Z" fill="#253ecb" />
-      <path d="M242 96 248 70 314 13Z" fill="#7898ff" />
-      <path d="M248 70 314 13 282 89Z" fill="#395eff" />
+      <g className="gb-arrival" style={{ "--path": `path("${trail}")` } as CSSProperties}>
+        <g key={sent} className={sent ? "gb-sent" : undefined}>
+          <path d="M200 43 314 13 236 65Z" fill="#94aeff" />
+          <path d="M236 65 314 13 242 96Z" fill="#253ecb" />
+          <path d="M242 96 248 70 314 13Z" fill="#7898ff" />
+          <path d="M248 70 314 13 282 89Z" fill="#395eff" />
+        </g>
+      </g>
     </svg>
   </div>;
 }
 
-function Composer({ settings, published }: { settings: GuestbookSettings; published: () => void }) {
+function resizeContent(element: HTMLElement, change: () => void) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !element.animate) return change();
+  const before = element.getBoundingClientRect().height;
+  element.getAnimations().forEach(animation => animation.cancel());
+  flushSync(change);
+  const after = element.getBoundingClientRect().height;
+  element.animate({ height: [before + "px", after + "px"], overflow: ["clip", "clip"] }, {
+    duration: duration("nav"), easing: getComputedStyle(element).getPropertyValue("--motion-ease"),
+  });
+}
+
+function Composer({ settings, sent }: { settings: GuestbookSettings; sent: (published: boolean) => void }) {
+  const draft = useRef<HTMLDivElement>(null);
+  const submitting = useRef(false);
   const [nickname, setNickname] = useState("");
   const [body, setBody] = useState("");
   const [isPrivate, setPrivate] = useState(false);
@@ -38,7 +62,8 @@ function Composer({ settings, published }: { settings: GuestbookSettings; publis
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (disabled) return;
+    if (disabled || submitting.current) return;
+    submitting.current = true;
     setSending(true);
     setError("");
     setSuccess("");
@@ -47,10 +72,11 @@ function Composer({ settings, published }: { settings: GuestbookSettings; publis
       setSuccess(isPrivate ? "私密留言已送达站主。" : pending ? "留言已提交，站主审核后公开。" : "留言已发布。");
       setPreview(false);
       setBody("");
-      if (!isPrivate && !pending) published();
+      sent(!isPrivate && !pending);
     } catch (reason) {
       setError(reason instanceof Error && !(reason instanceof TypeError) ? reason.message : "发送失败，请检查网络后重试。");
     } finally {
+      submitting.current = false;
       setToken("");
       setAttempt(n => n + 1);
       setSending(false);
@@ -71,15 +97,18 @@ function Composer({ settings, published }: { settings: GuestbookSettings; publis
         <input value={nickname} onChange={e => setNickname(e.target.value)} aria-label="昵称（选填，最多 20 个字符）"
           placeholder="昵称（选填）" autoComplete="off" aria-invalid={invalidName} readOnly={sending} />
       </label>
-      <button type="button" className="gb-preview" disabled={tooLong} onClick={() => setPreview(!preview)} aria-pressed={preview}>
+      <button type="button" className="gb-preview" disabled={tooLong} aria-pressed={preview}
+        onClick={() => resizeContent(draft.current!, () => setPreview(!preview))}>
         {preview ? <><PencilLine size={17} />编辑</> : <><Eye size={18} />预览</>}
       </button>
     </div>
     {invalidName && <p role="alert">昵称最多 20 个字符。</p>}
-    {preview ? <div className="gb-draft" aria-label="留言预览" role="region">
-      {body.trim() ? <Markdown>{body}</Markdown> : <p>写下留言后，就可以在这里预览。</p>}
-    </div> : <textarea value={body} onChange={e => setBody(e.target.value)} aria-label="留言正文" aria-describedby="gb-count"
-      readOnly={sending} aria-invalid={tooLong} rows={3} placeholder="写下你想说的话…" />}
+    <div className="gb-editor" ref={draft}>
+      {preview ? <div className="gb-draft" aria-label="留言预览" role="region">
+        {body.trim() ? <Markdown>{body}</Markdown> : <p>写下留言后，就可以在这里预览。</p>}
+      </div> : <textarea value={body} onChange={e => setBody(e.target.value)} aria-label="留言正文" aria-describedby="gb-count"
+        readOnly={sending} aria-invalid={tooLong} rows={3} placeholder="写下你想说的话…" />}
+    </div>
     <div className="gb-info">
       <span>支持 Markdown</span>
       <span id="gb-count" role={tooLong ? "alert" : undefined}>{tooLong && "已超出字数限制 "}{count} / {settings.maxLength}</span>
@@ -91,7 +120,7 @@ function Composer({ settings, published }: { settings: GuestbookSettings; publis
         仅站主可见
       </label>
       <span className="gb-shortcut">{/Mac/.test(navigator.platform) ? "⌘" : "Ctrl"} + Enter</span>
-      <button className="button" type="submit" disabled={disabled} aria-keyshortcuts="Control+Enter Meta+Enter">
+      <button className="button" type="submit" disabled={disabled} aria-busy={sending} aria-keyshortcuts="Control+Enter Meta+Enter">
         {sending ? "发送中…" : "发送留言"} <Send size={17} />
       </button>
     </div>
@@ -131,10 +160,12 @@ function Timestamp({ seconds }: { seconds: number }) {
 
 function Text({ body }: { body: string }) {
   const [expanded, setExpanded] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
   const excerpt = [...body].slice(0, 260).join("").split("\n").slice(0, 7).join("\n");
   return <>
-    <Markdown>{expanded ? body : excerpt}</Markdown>
-    {excerpt !== body && <button className="gb-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+    <div ref={content}><Markdown>{expanded ? body : excerpt}</Markdown></div>
+    {excerpt !== body && <button className="gb-more" aria-expanded={expanded}
+      onClick={() => resizeContent(content.current!, () => setExpanded(!expanded))}>
       {expanded ? <>收起 <ChevronUp size={16} /></> : <>展开全文 <ChevronDown size={16} /></>}
     </button>}
   </>;
@@ -153,10 +184,13 @@ function Like({ message }: { message: Message }) {
   }
   const [liked, setLiked] = useState(() => readLike().startsWith("1"));
   const [likes, setLikes] = useState(message.likes);
+  const [previous, setPrevious] = useState<number>();
   const [state, setState] = useState<"idle" | "saving" | "error">("idle");
+  const saving = useRef(false);
 
   async function toggle() {
-    if (state === "saving") return;
+    if (saving.current) return;
+    saving.current = true;
     setState("saving");
     const next = !liked;
     try {
@@ -165,16 +199,19 @@ function Like({ message }: { message: Message }) {
       const token = saved.slice(1) || crypto.randomUUID();
       if (!saved) remember(false, token);
       const value = await request<{ likes: number }>("/messages/" + message.id + "/like", "POST", { token, liked: next });
+      setPrevious(likes);
       setLikes(value.likes);
       setLiked(next);
       remember(next, token);
       setState("idle");
     } catch { setState("error"); }
+    finally { saving.current = false; }
   }
 
   return <div className="gb-like">
     <button aria-label={`${liked ? "取消点赞" : "点赞"}，共 ${likes} 个赞`} aria-pressed={liked} disabled={state === "saving"} onClick={toggle}>
-      <Heart size={17} fill={liked ? "currentColor" : "none"} />{likes}
+      <Heart key={String(liked)} size={17} fill={liked ? "currentColor" : "none"} className={previous !== undefined ? "gb-pulse" : ""} />
+      <span className="gb-count" aria-hidden="true"><span key={likes} data-previous={previous}>{likes}</span></span>
     </button>
     {state === "error" && <span role="alert">请重试</span>}
   </div>;
@@ -212,6 +249,7 @@ export default function Guestbook() {
   const [failed, setFailed] = useState<"missing" | "network">();
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
+  const [sent, setSent] = useState(0);
   const [params, setParams] = useSearchParams();
   const sort = sorts.find(([value]) => params.get("sort") === value)?.[0] ?? "latest";
   const page = /^[1-9]\d{0,5}$/.test(params.get("page") ?? "") ? Number(params.get("page")) : 1;
@@ -221,20 +259,24 @@ export default function Guestbook() {
     let active = true;
     setFailed(undefined);
     setLoading(true);
-    void Promise.all([
-      settings ?? request<GuestbookSettings>("/guestbook/settings"),
-      request<Page<Message>>(`/messages?sort=${sort}&page=${page}`),
-    ]).then(([config, data]) => {
+    // Let Strict Mode dispose of the initial effect before starting requests.
+    queueMicrotask(async () => {
       if (!active) return;
-      const pages = Math.ceil(data.total / data.pageSize) || 1;
-      if (page > pages) return setParams({ sort, page: String(pages) }, { replace: true });
-      setSettings(config);
-      setMessages(data);
-      setLoading(false);
-    }).catch(reason => {
-      if (!active) return;
-      setMessages(undefined);
-      setFailed(reason instanceof ApiError && reason.status === 404 ? "missing" : "network");
+      try {
+        const [config, data] = await Promise.all([
+          settings ?? request<GuestbookSettings>("/guestbook/settings"),
+          request<Page<Message>>(`/messages?sort=${sort}&page=${page}`),
+        ]);
+        if (!active) return;
+        const pages = Math.ceil(data.total / data.pageSize) || 1;
+        if (page > pages) return setParams({ sort, page: String(pages) }, { replace: true });
+        setSettings(config);
+        setMessages(data);
+      } catch (reason) {
+        if (!active) return;
+        setMessages(undefined);
+        setFailed(reason instanceof ApiError && reason.status === 404 ? "missing" : "network");
+      }
       setLoading(false);
     });
     return () => { active = false; };
@@ -253,12 +295,12 @@ export default function Guestbook() {
       <div className="gb-heading">
         <h1 className="page-title">留言板</h1>
         <p>欢迎留下你的足迹，分享想法、提出建议，或者只是打个招呼。</p>
-        <PaperPlane />
+        <PaperPlane sent={sent} />
       </div>
       {settings?.prompt && <p className="gb-prompt">{settings.prompt}</p>}
-      {settings?.enabled ? <Composer settings={settings} published={() => {
-        if (page !== 1 || sort !== "latest") setParams({});
-        else setRetry(n => n + 1);
+      {settings?.enabled ? <Composer settings={settings} sent={published => {
+        setSent(n => n + 1);
+        if (published) setRetry(n => n + 1);
       }} /> : settings && <p className="gb-prompt">暂时关闭留言，已有留言仍可浏览。</p>}
       {settings && <section className="gb-feed" ref={feed} tabIndex={-1} aria-label="公开留言">
         <div className="gb-toolbar">
